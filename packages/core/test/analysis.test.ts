@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { checkDependencies, computeHealth, diffEnvironments, findStale } from "../src/index.js";
+import { NOW, ref, SNAPSHOT } from "./fixtures.js";
+
+const refs = [ref("new_checkout"), ref("dark_mode", "src/b.ts"), ref("new_chekout", "src/c.ts"), ref("parent"), ref("child")];
+
+describe("findStale", () => {
+  const findings = findStale(SNAPSHOT, refs, { maxAgeDays: 90, now: NOW });
+  const by = (check: string) => findings.filter((f) => f.check === check).map((f) => f.flag);
+
+  it("flags typos as missing", () => expect(by("missing")).toEqual(["new_chekout"]));
+  it("flags unreferenced flags as unused", () => expect(by("unused")).toEqual(["old_pricing"]));
+  it("flags old, uniform flags as stale", () => expect(by("stale")).toEqual(["dark_mode"]));
+});
+
+describe("diffEnvironments", () => {
+  it("lists only flags that differ", () => {
+    const rows = diffEnvironments(SNAPSHOT, ["staging", "production"]);
+    expect(rows.map((r) => r.flag)).toEqual(["new_checkout", "parent", "child"]);
+    expect(rows[0]!.values).toEqual({ staging: "on", production: "off" });
+  });
+});
+
+describe("checkDependencies", () => {
+  it("reports a child on where the parent is off", () => {
+    const { violations } = checkDependencies(SNAPSHOT, { rules: [{ child: "child", requires: ["parent"] }] });
+    expect(violations).toEqual([{ child: "child", parent: "parent", environment: "production" }]);
+  });
+});
+
+describe("computeHealth", () => {
+  const health = Object.fromEntries(computeHealth(SNAPSHOT, refs, 90, NOW).map((h) => [h.flag, h]));
+  it("marks unreferenced, off-everywhere flags dead", () => expect(health.old_pricing!.verdict).toBe("dead"));
+  it("marks old flags as stale candidates", () => expect(health.new_checkout!.verdict).toBe("stale-candidate"));
+  it("marks young referenced flags active", () => expect(health.parent).toMatchObject({ verdict: "active", refCount: 1, envsOn: ["development", "staging"] }));
+});

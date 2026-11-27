@@ -13,3 +13,10 @@ export { groupByKey, scanText, scanWorkspace, type FlagRef, type ScanOptions } f
 export { CACHE_FILE, getSnapshot, type SnapshotOptions } from "./cache/cache.js";
 
 export { createClient } from "./workspace.js";
+
+export { ageInDays, type CheckId, type Finding, type Severity } from "./analysis/types.js";
+export { findStale, type StaleOptions } from "./analysis/stale.js";
+export { diffEnvironments, envDiffFindings, type EnvDiffRow } from "./analysis/env-diff.js";
+export { checkDependencies, dependencyMap, type DepViolation } from "./analysis/deps.js";
+export { computeHealth, type FlagHealth, type HealthVerdict } from "./analysis/health.js";
+export { detectCollisions, type Collision, type CollisionReport } from "./analysis/collisions.js";
