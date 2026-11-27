@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+export const CONFIG_FILE = ".flagsmith-devkit.json";
+export const DEPS_FILE = "flags.deps.yaml";
+export const EXPERIMENTS_FILE = "flags.experiments.yaml";
+export const LOCAL_FILE = ".flagsmith-local.json";
+
+/** Function names whose first string argument is a flag key. */
+export const DEFAULT_FUNCTIONS = [
+  "isFeatureEnabled",
+  "hasFeature",
+  "getValue",
+  "getFeatureValue",
+  "getFlag",
+  "useFlag",
+  "is_feature_enabled",
+  "get_feature_value",
+];
+
+/** .flagsmith-devkit.json */
+export const DevkitConfigSchema = z.object({
+  apiUrl: z.string().url().default("http://localhost:8000/api/v1"),
+  dashboardUrl: z.string().url().optional(),
+  projectId: z.number().int().positive(),
+  environments: z.array(z.string()).optional(),
+  defaultEnvironment: z.string().optional(),
+  scan: z
+    .object({
+      include: z.array(z.string()).default(["**/*.{ts,tsx,js,jsx,mjs,cjs,py}"]),
+      exclude: z.array(z.string()).default(["**/node_modules/**", "**/dist/**", "**/*.generated.*"]),
+      functions: z.array(z.string()).default([]),
+    })
+    .default({}),
+  codegen: z
+    .object({
+      typescript: z.string().optional(),
+      python: z.string().optional(),
+      constName: z.string().default("FLAGS"),
+    })
+    .default({}),
+  stale: z.object({ maxAgeDays: z.number().int().positive().default(90) }).default({}),
+  cache: z.object({ ttlSeconds: z.number().int().nonnegative().default(30) }).default({}),
+  watch: z.object({ intervalSeconds: z.number().int().positive().default(15) }).default({}),
+});
+export type DevkitConfig = z.infer<typeof DevkitConfigSchema>;
+
+/** flags.deps.yaml — `child` may only be on where `requires` is on. */
+export const DepsFileSchema = z.object({
+  rules: z
+    .array(
+      z.object({
+        child: z.string(),
+        requires: z.union([z.string(), z.array(z.string())]).transform((v) => (Array.isArray(v) ? v : [v])),
+        note: z.string().optional(),
+      }),
+    )
+    .default([]),
+});
+export type DepsFile = z.infer<typeof DepsFileSchema>;
+
+/** flags.experiments.yaml */
+export const ExperimentsFileSchema = z.object({
+  experiments: z
+    .array(
+      z.object({
+        name: z.string(),
+        flags: z.array(z.string()).min(1),
+        owner: z.string().optional(),
+        status: z.enum(["draft", "running", "done"]).default("running"),
+        /** Extra paths (globs) the experiment touches, on top of files referencing its flags. */
+        paths: z.array(z.string()).default([]),
+      }),
+    )
+    .default([]),
+});
+export type ExperimentsFile = z.infer<typeof ExperimentsFileSchema>;
+
+/** .flagsmith-local.json — forced values for local development. */
+export const LocalOverridesSchema = z.record(z.union([z.boolean(), z.string(), z.number()]));
+export type LocalOverrides = z.infer<typeof LocalOverridesSchema>;
