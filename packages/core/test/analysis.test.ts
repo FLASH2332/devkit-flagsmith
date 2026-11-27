@@ -34,3 +34,11 @@ describe("computeHealth", () => {
   it("marks old flags as stale candidates", () => expect(health.new_checkout!.verdict).toBe("stale-candidate"));
   it("marks young referenced flags active", () => expect(health.parent).toMatchObject({ verdict: "active", refCount: 1, envsOn: ["development", "staging"] }));
 });
+
+import { suggestKeys } from "../src/index.js";
+describe("suggestKeys", () => {
+  it("suggests the closest key for a typo", () => {
+    expect(suggestKeys("new_chekout", ["new_checkout", "dark_mode", "old_pricing"])).toEqual(["new_checkout"]);
+    expect(suggestKeys("totally_different", ["new_checkout"])).toEqual([]);
+  });
+});

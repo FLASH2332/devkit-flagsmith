@@ -5,7 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- `devkit codegen` now uses the shared `runCodegen()` and reports unchanged files.
+
 ### Added
+- `core`: `suggestKeys()` for "did you mean" fixes on mistyped keys, and `runCodegen()` so the CLI and VS Code share the codegen file writer.
 - `action`: a GitHub Action that runs every check, adds inline annotations and a job summary, posts or updates a sticky PR comment (with the experiment overlap matrix), and fails based on `fail-on`.
 - Workflows: `ci.yml` (typecheck, test, build, and a check that the committed action bundle is current) and `devkit-demo.yml` (starts Flagsmith, seeds it, and runs the action on the demo app).
 - `sdk`: a zero-dependency runtime reader that resolves each flag from `.flagsmith-local.json`, then Flagsmith, then the caller's default. Local overrides are ignored when `NODE_ENV=production`.

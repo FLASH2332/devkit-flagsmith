@@ -36,3 +36,6 @@ export {
 } from "./local/overrides.js";
 
 export { runChecks, type CheckReport } from "./checks.js";
+
+export { editDistance, suggestKeys } from "./analysis/suggest.js";
+export { runCodegen, type CodegenResult, type CodegenSummary } from "./codegen/write.js";
