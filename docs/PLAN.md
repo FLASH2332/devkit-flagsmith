@@ -11,7 +11,7 @@ Machine already has: Node 22.16, pnpm 10.11.1, Docker 29.8. No other installs ne
 - **`docs/PLAN.md`**: this plan, committed first and kept up to date as scope changes. Each build step is a checklist item that gets ticked off.
 - **`docs/RESEARCH.md`**: notes on similar tools and the patterns we borrow (summary below).
 - **`CHANGELOG.md`**: [Keep a Changelog](https://keepachangelog.com) format. New entries go under `## [Unreleased]` in Added/Changed/Fixed. Every commit that changes behavior also updates the changelog.
-- **Small incremental commits** in Conventional Commits style (`chore:`, `feat(core):`, `feat(cli):`, `docs:`, `test:`). One logical unit per commit, roughly one commit per sub-step below, always building. Work happens on `main` because this is a solo hackathon repo and the user asked for commits there. Nothing is pushed unless the user asks.
+- **Small incremental commits** (no co-author trailers; Claude is credited in the README) in Conventional Commits style (`chore:`, `feat(core):`, `feat(cli):`, `docs:`, `test:`). One logical unit per commit, roughly one commit per sub-step below, always building. Work happens on `main` because this is a solo hackathon repo and the user asked for commits there. Nothing is pushed unless the user asks.
 
 ## Research: patterns borrowed from similar tools
 | Tool | Pattern | How DevKit uses it |
@@ -73,7 +73,7 @@ devkit-flagsmith/
 │   │       ├── index.ts          # commander setup
 │   │       ├── commands/         # one file per subcommand
 │   │       │   ├── codegen.ts  refs.ts  stale.ts  diff.ts
-│   │       │   ├── health.ts   local.ts  check.ts  watch.ts
+│   │       │   ├── health.ts   local.ts  check.ts  watch.ts  flags.ts (list/create/toggle/delete)
 │   │       └── output/           # tables, colors, JSON mode
 │   │
 │   ├── vscode/                   # VS Code extension
@@ -82,10 +82,11 @@ devkit-flagsmith/
 │   │       ├── extension.ts      # activate(): wires everything
 │   │       ├── state.ts          # current env, flag data, refresh events
 │   │       ├── providers/        # language features
-│   │       │   ├── hover.ts  codelens.ts  code-actions.ts  diagnostics.ts
+│   │       │   ├── hover.ts  codelens.ts  code-actions.ts  diagnostics.ts  completion.ts
 │   │       ├── ui/               # chrome around the editor
-│   │       │   ├── env-switcher.ts  local-overrides-status.ts
-│   │       │   ├── deps-tree.ts     overlap-webview.ts
+│   │       │   ├── status-bar.ts    # env switcher + local override indicator
+│   │       │   ├── flags-tree.ts    # flags → envs, refs, dependencies
+│   │       │   └── overlap-webview.ts
 │   │       └── commands/         # toggle, search palette, regenerate
 │   │
 │   └── action/                   # GitHub Action
@@ -142,7 +143,7 @@ devkit-flagsmith/
 - [x] 4. **Deps + collisions**: `deps.ts` (8) and `collisions.ts` (14, simple version: experiments sharing a file). Add a `check` command that runs every check.
 - [x] 5. **Action** (7): runs `check`, posts a sticky comment, fails on errors. Bundle with esbuild into `dist/`.
 - [x] 6. **VS Code** (Nov 28): diagnostics + quick-fix (5), hover/toggle (4), CodeLens (9), env switcher (10), local-override status bar, overlap webview, search palette (12).
-- [ ] 7. **Ship** (Nov 29): README, demo-app polish, video. Stretch only if time remains: expiry (11), bundle helper (1b), watch (N3), agent (13).
+- [ ] 7. **Ship** (README done; demo video and submission still to do) (Nov 29): README, demo-app polish, video. Stretch only if time remains: expiry (11), bundle helper (1b), watch (N3), agent (13).
 
 ## Verification
 - `pnpm install && pnpm -r build && pnpm -r test` passes.
