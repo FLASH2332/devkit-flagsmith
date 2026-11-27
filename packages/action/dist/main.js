@@ -37016,7 +37016,7 @@ var require_out4 = __commonJS({
 });
 
 // src/main.ts
-var import_node_path4 = require("path");
+var import_node_path5 = require("path");
 var core = __toESM(require_core());
 var github = __toESM(require_github());
 
@@ -41557,6 +41557,10 @@ async function runChecks(ws, snapshot, refs) {
   return { findings, collisions, counts };
 }
 
+// ../core/src/codegen/write.ts
+var import_node_fs4 = require("fs");
+var import_node_path4 = require("path");
+
 // src/comment.ts
 var MARKER = "<!-- flagsmith-devkit-report -->";
 var ICON = { error: "\u{1F534}", warning: "\u{1F7E1}", info: "\u{1F535}" };
@@ -41630,7 +41634,7 @@ async function upsertComment(token, body) {
   else await octokit.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
 }
 async function run() {
-  const workdir = (0, import_node_path4.resolve)(core.getInput("working-directory") || ".");
+  const workdir = (0, import_node_path5.resolve)(core.getInput("working-directory") || ".");
   const failOn = core.getInput("fail-on") || "error";
   if (!(failOn in RANK)) throw new Error(`fail-on must be error, warning or info (got ${failOn})`);
   const apiUrl = core.getInput("flagsmith-api-url");
@@ -41647,14 +41651,14 @@ async function run() {
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
   for (const f of report.findings) {
     const r = f.refs?.[0];
-    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path4.relative)(repoRoot, (0, import_node_path4.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
+    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path5.relative)(repoRoot, (0, import_node_path5.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
     if (f.severity === "error") core.error(f.message, props);
     else if (f.severity === "warning") core.warning(f.message, props);
     else core.notice(f.message, props);
   }
   const passed = !report.findings.some((f) => RANK[f.severity] <= RANK[failOn]);
   const pr = github.context.payload.pull_request;
-  const relDir = (0, import_node_path4.relative)(repoRoot, ws.root).replace(/\\/g, "/");
+  const relDir = (0, import_node_path5.relative)(repoRoot, ws.root).replace(/\\/g, "/");
   const linkBase = pr ? `${github.context.serverUrl}/${github.context.repo.owner}/${github.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}` : void 0;
   const body = renderComment(report, { passed, failOn, linkBase });
   await core.summary.addRaw(body).write();
