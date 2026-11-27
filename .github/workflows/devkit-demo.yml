@@ -1,0 +1,36 @@
+# Runs the DevKit Action against the demo app, using a throwaway Flagsmith started inside the job.
+# The demo app has deliberate problems, so this check is expected to fail and post a PR comment.
+name: Flagsmith DevKit (demo)
+
+on:
+  pull_request:
+    paths: ["examples/demo-app/**", "packages/**", ".github/workflows/devkit-demo.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  devkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start self-hosted Flagsmith
+        run: pnpm flagsmith:up
+      - name: Seed demo flags
+        run: |
+          pnpm seed
+          echo "FLAGSMITH_ADMIN_KEY=$(grep '^FLAGSMITH_ADMIN_KEY=' .env | cut -d= -f2)" >> "$GITHUB_ENV"
+      - name: Flagsmith DevKit check
+        uses: ./packages/action
+        with:
+          working-directory: examples/demo-app
+          flagsmith-admin-key: ${{ env.FLAGSMITH_ADMIN_KEY }}
+          fail-on: error

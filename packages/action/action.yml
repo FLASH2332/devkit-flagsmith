@@ -1,0 +1,38 @@
+name: Flagsmith DevKit check
+description: Checks feature flags on every PR (missing keys, unused/stale flags, dependency rules, experiment collisions, env drift) and posts a sticky comment.
+author: Flagsmith DevKit
+branding:
+  icon: flag
+  color: purple
+
+inputs:
+  working-directory:
+    description: Directory containing .flagsmith-devkit.json
+    default: "."
+  flagsmith-api-url:
+    description: Flagsmith Admin API base URL (e.g. https://flags.example.com/api/v1). Defaults to apiUrl in the config.
+    required: false
+  flagsmith-admin-key:
+    description: Organisation API key (store it as a secret)
+    required: true
+  fail-on:
+    description: Fail the check on findings at or above this severity (error | warning | info)
+    default: error
+  comment:
+    description: Post or update a PR comment with the report
+    default: "true"
+  github-token:
+    description: Token used to post the PR comment
+    default: ${{ github.token }}
+
+outputs:
+  errors:
+    description: Number of error findings
+  warnings:
+    description: Number of warning findings
+  report:
+    description: JSON array of all findings
+
+runs:
+  using: node20
+  main: dist/main.js

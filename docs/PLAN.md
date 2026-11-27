@@ -140,7 +140,7 @@ devkit-flagsmith/
 - [x] 2. **core**: api, config, scanner (with vitest tests), cache.
 - [x] 3. **CLI**: `codegen` (1a), `refs` (2), `stale` (3), `diff` (6), `health` (N1), `local set/unset` (N2) + sdk wrapper.
 - [x] 4. **Deps + collisions**: `deps.ts` (8) and `collisions.ts` (14, simple version: experiments sharing a file). Add a `check` command that runs every check.
-- [ ] 5. **Action** (7): runs `check`, posts a sticky comment, fails on errors. Bundle with esbuild into `dist/`.
+- [x] 5. **Action** (7): runs `check`, posts a sticky comment, fails on errors. Bundle with esbuild into `dist/`.
 - [ ] 6. **VS Code** (Nov 28): diagnostics + quick-fix (5), hover/toggle (4), CodeLens (9), env switcher (10), local-override status bar, overlap webview, search palette (12).
 - [ ] 7. **Ship** (Nov 29): README, demo-app polish, video. Stretch only if time remains: expiry (11), bundle helper (1b), watch (N3), agent (13).
 
