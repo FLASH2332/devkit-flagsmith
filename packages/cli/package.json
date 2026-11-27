@@ -4,7 +4,9 @@
   "private": true,
   "description": "devkit command-line tool for self-hosted Flagsmith.",
   "type": "module",
-  "bin": { "devkit": "./dist/index.js" },
+  "bin": {
+    "devkit": "./dist/index.js"
+  },
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
@@ -14,6 +16,9 @@
     "@flagsmith-devkit/core": "workspace:*",
     "cli-table3": "^0.6.5",
     "commander": "^12.1.0",
-    "picocolors": "^1.1.1"
+    "picocolors": "^1.1.1",
+    "fast-glob": "^3.3.2",
+    "yaml": "^2.6.1",
+    "zod": "^3.24.1"
   }
 }

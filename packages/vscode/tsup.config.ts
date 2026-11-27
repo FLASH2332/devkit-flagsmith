@@ -6,7 +6,7 @@ export default defineConfig({
   platform: "node",
   target: "node20",
   external: ["vscode"],
-  noExternal: ["@flagsmith-devkit/core"],
+  noExternal: [/.*/],
   sourcemap: true,
   clean: true,
 });
