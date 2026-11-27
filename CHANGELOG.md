@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `devkit codegen` now uses the shared `runCodegen()` and reports unchanged files.
 
 ### Added
+- `vscode` extension: a hover table of per-environment state with actions, CodeLens rollout info (click to toggle), squiggles on unknown keys with quick fixes (did-you-mean, or create in Flagsmith and regenerate types), stale and dependency hints, flag-key autocomplete, a status-bar environment switcher, a local-override indicator, a Flagsmith Flags explorer view, an experiment overlap webview, a search palette (`Ctrl+Alt+F`), and an end-to-end test that runs in a real VS Code.
 - `core`: `suggestKeys()` for "did you mean" fixes on mistyped keys, and `runCodegen()` so the CLI and VS Code share the codegen file writer.
 - `action`: a GitHub Action that runs every check, adds inline annotations and a job summary, posts or updates a sticky PR comment (with the experiment overlap matrix), and fails based on `fail-on`.
 - Workflows: `ci.yml` (typecheck, test, build, and a check that the committed action bundle is current) and `devkit-demo.yml` (starts Flagsmith, seeds it, and runs the action on the demo app).

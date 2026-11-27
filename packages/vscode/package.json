@@ -6,22 +6,152 @@
   "publisher": "flagsmith-devkit",
   "private": true,
   "license": "MIT",
-  "engines": { "vscode": "^1.90.0" },
-  "categories": ["Other"],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
   "main": "./dist/extension.js",
-  "activationEvents": ["workspaceContains:.flagsmith-devkit.json"],
-  "contributes": {},
+  "activationEvents": [
+    "workspaceContains:**/.flagsmith-devkit.json"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "flagsmithDevkit.refresh",
+        "title": "Refresh flags",
+        "category": "Flagsmith",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "flagsmithDevkit.switchEnvironment",
+        "title": "Switch environment",
+        "category": "Flagsmith",
+        "icon": "$(flag)"
+      },
+      {
+        "command": "flagsmithDevkit.toggleFlag",
+        "title": "Toggle flag",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithDevkit.createFlag",
+        "title": "Create flag",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithDevkit.searchFlags",
+        "title": "Search flags",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithDevkit.findUsages",
+        "title": "Find flag usages",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithDevkit.regenerateTypes",
+        "title": "Regenerate flag types",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithDevkit.setLocalOverride",
+        "title": "Set local override",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithDevkit.manageLocalOverrides",
+        "title": "Manage local overrides",
+        "category": "Flagsmith",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "flagsmithDevkit.showOverlap",
+        "title": "Show experiment overlap",
+        "category": "Flagsmith",
+        "icon": "$(table)"
+      },
+      {
+        "command": "flagsmithDevkit.openInDashboard",
+        "title": "Open in Flagsmith dashboard",
+        "category": "Flagsmith"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "flagsmithDevkit.flags",
+          "name": "Flagsmith Flags",
+          "when": "flagsmithDevkit.active"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "flagsmithDevkit.refresh",
+          "when": "view == flagsmithDevkit.flags",
+          "group": "navigation@1"
+        },
+        {
+          "command": "flagsmithDevkit.switchEnvironment",
+          "when": "view == flagsmithDevkit.flags",
+          "group": "navigation@2"
+        },
+        {
+          "command": "flagsmithDevkit.showOverlap",
+          "when": "view == flagsmithDevkit.flags",
+          "group": "navigation@3"
+        },
+        {
+          "command": "flagsmithDevkit.manageLocalOverrides",
+          "when": "view == flagsmithDevkit.flags",
+          "group": "navigation@4"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "flagsmithDevkit.searchFlags",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f",
+        "when": "flagsmithDevkit.active"
+      }
+    ],
+    "configuration": {
+      "title": "Flagsmith DevKit",
+      "properties": {
+        "flagsmithDevkit.refreshIntervalSeconds": {
+          "type": "number",
+          "default": 30,
+          "description": "How often to refetch flags from Flagsmith (0 = only on demand)."
+        },
+        "flagsmithDevkit.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show flag state above flag checks."
+        }
+      }
+    }
+  },
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "package": "vsce package --no-dependencies"
+    "package": "vsce package --no-dependencies",
+    "test:e2e": "node test/e2e/run.mjs"
   },
   "dependencies": {
     "@flagsmith-devkit/core": "workspace:*"
   },
   "devDependencies": {
     "@types/vscode": "^1.90.0",
+    "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.2.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FLASH2332/devkit-flagsmith"
   }
 }

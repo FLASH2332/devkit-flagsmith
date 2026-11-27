@@ -6,7 +6,8 @@ export default defineConfig({
   platform: "node",
   target: "node20",
   external: ["vscode"],
-  noExternal: [/.*/],
+  // Bundle everything except the vscode API so the .vsix needs no node_modules.
+  noExternal: [/^(?!vscode$).*/],
   sourcemap: true,
   clean: true,
 });

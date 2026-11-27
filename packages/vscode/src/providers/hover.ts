@@ -1,0 +1,68 @@
+import * as vscode from "vscode";
+import { dashboardFlagUrl, suggestKeys } from "@flagsmith-devkit/core";
+import { ago, type FlagStore } from "../state.js";
+
+export const cmdLink = (command: string, args: unknown[]) =>
+  `command:${command}?${encodeURIComponent(JSON.stringify(args))}`;
+
+/** Feature 4: hover a flag key to see its state in every environment, with quick actions. */
+export function registerHover(store: FlagStore): vscode.Disposable {
+  return vscode.languages.registerHoverProvider({ scheme: "file" }, {
+    provideHover(doc, pos) {
+      const ref = store.keyAt(doc, pos);
+      if (!ref || !store.snapshot || !store.ws) return;
+      const md = new vscode.MarkdownString(undefined, true);
+      md.isTrusted = true;
+      md.supportHtml = false;
+      const flag = store.flag(ref.key);
+
+      if (!flag) {
+        md.appendMarkdown(`**$(error) \`${ref.key}\` is not a Flagsmith flag**\n\n`);
+        const suggestions = suggestKeys(ref.key, store.keys());
+        if (suggestions.length) md.appendMarkdown(`Did you mean ${suggestions.map((s) => `\`${s}\``).join(", ")}?\n\n`);
+        md.appendMarkdown(`[$(add) Create \`${ref.key}\` in Flagsmith](${cmdLink("flagsmithDevkit.createFlag", [ref.key])})`);
+        return new vscode.Hover(md, store.refRange(ref));
+      }
+
+      md.appendMarkdown(`**$(flag) ${flag.name}**`);
+      if (flag.description) md.appendMarkdown(`: ${flag.description}`);
+      md.appendMarkdown("\n\n| Environment | State | Value | Segments | Changed |\n|---|---|---|---|---|\n");
+      for (const env of store.envNames) {
+        const s = flag.states[env];
+        const current = env === store.env ? " ◀" : "";
+        if (!s) {
+          md.appendMarkdown(`| ${env}${current} | — | | | |\n`);
+          continue;
+        }
+        const state = s.enabled ? "$(pass-filled) on" : "$(circle-slash) off";
+        const value = s.value === null || s.value === "" ? "" : `\`${String(s.value)}\``;
+        md.appendMarkdown(`| ${env}${current} | ${state} | ${value} | ${s.segmentOverrides || ""} | ${ago(s.updatedAt)} |\n`);
+      }
+
+      const local = store.local[flag.name];
+      if (local !== undefined) {
+        md.appendMarkdown(`\n$(beaker) **Local override:** \`${JSON.stringify(local)}\` (from .flagsmith-local.json)\n`);
+      }
+      const health = store.health.get(flag.name);
+      if (health) {
+        md.appendMarkdown(
+          `\n${health.ageDays}d old · ${health.refCount} ref${health.refCount === 1 ? "" : "s"} in ${health.fileCount} file${health.fileCount === 1 ? "" : "s"} · **${health.verdict}**`,
+        );
+        if (flag.owners.length) md.appendMarkdown(` · owners: ${flag.owners.join(", ")}`);
+        md.appendMarkdown("\n");
+      }
+
+      const env = store.environment();
+      const on = flag.states[store.env]?.enabled;
+      md.appendMarkdown(
+        [
+          `\n[$(sync) Turn ${on ? "off" : "on"} in ${store.env}](${cmdLink("flagsmithDevkit.toggleFlag", [flag.name, store.env])})`,
+          `[$(beaker) Override locally](${cmdLink("flagsmithDevkit.setLocalOverride", [flag.name])})`,
+          `[$(references) Usages](${cmdLink("flagsmithDevkit.findUsages", [flag.name])})`,
+          `[$(link-external) Open in Flagsmith](${dashboardFlagUrl(store.ws, env?.apiKey, flag.id)})`,
+        ].join(" · "),
+      );
+      return new vscode.Hover(md, store.refRange(ref));
+    },
+  });
+}
