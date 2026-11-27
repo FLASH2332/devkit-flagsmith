@@ -1,0 +1,5 @@
+# A child flag may only be on where every flag it requires is on.
+rules:
+  - child: beta_dashboard_charts
+    requires: beta_dashboard
+    note: Charts live inside the beta dashboard shell.

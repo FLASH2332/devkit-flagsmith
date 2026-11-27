@@ -1,0 +1,14 @@
+# Running experiments. DevKit warns when two of them touch the same file.
+experiments:
+  - name: checkout_button_test
+    flags: [checkout_button]
+    owner: "@alice"
+    status: running
+  - name: checkout_pricing_test
+    flags: [checkout_pricing]
+    owner: "@bob"
+    status: running
+  - name: search_relevance
+    flags: [search_v2]
+    owner: "@carol"
+    status: running

@@ -4,9 +4,14 @@
   "private": true,
   "description": "Sample app used to demo Flagsmith DevKit.",
   "scripts": {
-    "devkit": "tsx ../../packages/cli/src/index.ts"
+    "devkit": "tsx ../../packages/cli/src/index.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@flagsmith-devkit/sdk": "workspace:*"
+    "@flagsmith-devkit/sdk": "workspace:*",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12"
   }
 }

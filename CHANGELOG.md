@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- `sdk`: a zero-dependency runtime reader that resolves each flag from `.flagsmith-local.json`, then Flagsmith, then the caller's default. Local overrides are ignored when `NODE_ENV=production`.
+- Demo app sources: checkout page with two colliding experiments, a dependency rule, a missing `promo_banner` key and a Python file.
 - `cli`: the `devkit` commands `codegen [--check]`, `refs`, `stale`, `diff`, `health`, `local set|unset|list`, `list`, `create`, `toggle`, `delete`, `check [--fail-on]`, `collisions` (overlap matrix) and `watch` (kill switch), plus global `--cwd`, `--refresh` and `--json`.
 - `core/codegen`: typed TypeScript and Python flag constants. Unhealthy flags are marked `@deprecated`, and the TypeScript output includes `FLAG_DEPENDENCIES`, `EXPERIMENTS` bundles and the `isEnabledWithDeps` / `experimentFlags` helpers.
 - `core/local`: read and write `.flagsmith-local.json` overrides.
