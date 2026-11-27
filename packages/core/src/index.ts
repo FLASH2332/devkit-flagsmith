@@ -20,3 +20,19 @@ export { diffEnvironments, envDiffFindings, type EnvDiffRow } from "./analysis/e
 export { checkDependencies, dependencyMap, type DepViolation } from "./analysis/deps.js";
 export { computeHealth, type FlagHealth, type HealthVerdict } from "./analysis/health.js";
 export { detectCollisions, type Collision, type CollisionReport } from "./analysis/collisions.js";
+
+export { buildCodegenInput, type CodegenInput } from "./codegen/shared.js";
+export { generateTypeScript } from "./codegen/typescript.js";
+export { generatePython } from "./codegen/python.js";
+
+export {
+  ensureGitignored,
+  localOverridesPath,
+  parseOverrideValue,
+  readLocalOverrides,
+  setLocalOverride,
+  unsetLocalOverride,
+  writeLocalOverrides,
+} from "./local/overrides.js";
+
+export { runChecks, type CheckReport } from "./checks.js";

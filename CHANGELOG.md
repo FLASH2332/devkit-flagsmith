@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- `core/codegen`: typed TypeScript and Python flag constants. Unhealthy flags are marked `@deprecated`, and the TypeScript output includes `FLAG_DEPENDENCIES`, `EXPERIMENTS` bundles and the `isEnabledWithDeps` / `experimentFlags` helpers.
+- `core/local`: read and write `.flagsmith-local.json` overrides.
+- `core/checks`: `runChecks()` combines every check into one report for the CLI, the Action and the editor.
 - `core/analysis`: stale detection (missing / unused / stale), environment diff, flag dependency checks, the flag health verdict, and experiment collision detection, all returning a shared `Finding` type.
 - `core`: a Flagsmith Admin API client (handles pagination and retries), a snapshot of every flag's state in every environment, zod-validated config loading (`.flagsmith-devkit.json`, `flags.deps.yaml`, `flags.experiments.yaml`, `.env`), a regex flag-reference scanner with alias support, and an on-disk snapshot cache.
 - pnpm monorepo with `core`, `sdk`, `cli`, `action` and `vscode` packages, a shared tsconfig, and a pinned Node/pnpm toolchain.
