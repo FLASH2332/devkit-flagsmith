@@ -1,0 +1,19 @@
+{
+  "name": "@flagsmith-devkit/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "devkit command-line tool for self-hosted Flagsmith.",
+  "type": "module",
+  "bin": { "devkit": "./dist/index.js" },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@flagsmith-devkit/core": "workspace:*",
+    "cli-table3": "^0.6.5",
+    "commander": "^12.1.0",
+    "picocolors": "^1.1.1"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "flagsmith-devkit",
+  "private": true,
+  "description": "Developer toolkit for self-hosted Flagsmith: CLI, VS Code extension and GitHub Action sharing one core.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.11.1",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "pnpm -r --filter ./packages/** run build",
+    "test": "pnpm -r --filter ./packages/** run test",
+    "typecheck": "pnpm -r --filter ./packages/** run typecheck",
+    "flagsmith:up": "docker compose -f infra/flagsmith/docker-compose.yml up -d",
+    "flagsmith:down": "docker compose -f infra/flagsmith/docker-compose.yml down",
+    "seed": "tsx infra/flagsmith/seed/seed.ts",
+    "devkit": "tsx packages/cli/src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

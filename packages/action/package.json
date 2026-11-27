@@ -1,0 +1,16 @@
+{
+  "name": "@flagsmith-devkit/action",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GitHub Action: runs DevKit checks on pull requests.",
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@actions/core": "^1.11.1",
+    "@actions/github": "^6.0.0",
+    "@flagsmith-devkit/core": "workspace:*"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "demo-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Sample app used to demo Flagsmith DevKit.",
+  "scripts": {
+    "devkit": "tsx ../../packages/cli/src/index.ts"
+  },
+  "dependencies": {
+    "@flagsmith-devkit/sdk": "workspace:*"
+  }
+}

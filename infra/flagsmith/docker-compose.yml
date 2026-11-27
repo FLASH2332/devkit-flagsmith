@@ -1,0 +1,37 @@
+# Local self-hosted Flagsmith for DevKit development and the demo.
+# Dashboard + API: http://localhost:8000   (API base: http://localhost:8000/api/v1)
+name: devkit-flagsmith
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: flagsmith
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d flagsmith -U postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  flagsmith:
+    image: flagsmith/flagsmith:2.295.2
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/flagsmith
+      ENVIRONMENT: production
+      DJANGO_ALLOWED_HOSTS: "*"
+      DJANGO_SECRET_KEY: local-dev-only-secret
+      FLAGSMITH_DOMAIN: localhost:8000
+      USE_POSTGRES_FOR_ANALYTICS: "true"
+      TASK_RUN_METHOD: SYNCHRONOUSLY
+      ENABLE_ADMIN_ACCESS_USER_PASS: "true"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

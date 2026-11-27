@@ -136,7 +136,7 @@ devkit-flagsmith/
 
 ## Build order (follows the demo story)
 - [x] 0. **Docs**: `docs/PLAN.md`, `docs/RESEARCH.md`, `CHANGELOG.md` (commit: `docs: add plan, research notes and changelog`).
-- [ ] 1. **Foundation**: workspace files, tsconfigs, the 5 package skeletons, docker-compose + seed. `pnpm build` passes.
+- [x] 1. **Foundation**: workspace files, tsconfigs, the 5 package skeletons, docker-compose + seed. `pnpm build` passes.
 - [ ] 2. **core**: api, config, scanner (with vitest tests), cache.
 - [ ] 3. **CLI**: `codegen` (1a), `refs` (2), `stale` (3), `diff` (6), `health` (N1), `local set/unset` (N2) + sdk wrapper.
 - [ ] 4. **Deps + collisions**: `deps.ts` (8) and `collisions.ts` (14, simple version: experiments sharing a file). Add a `check` command that runs every check.

@@ -1,0 +1,15 @@
+{
+  "apiUrl": "http://localhost:8000/api/v1",
+  "dashboardUrl": "http://localhost:8000",
+  "projectId": 1,
+  "environments": ["development", "staging", "production"],
+  "defaultEnvironment": "development",
+  "scan": {
+    "include": ["src/**/*.{ts,tsx,js,jsx,py}"],
+    "exclude": ["**/node_modules/**", "**/dist/**", "**/*.generated.*"]
+  },
+  "codegen": {
+    "typescript": "src/flags.generated.ts"
+  },
+  "stale": { "maxAgeDays": 90 }
+}

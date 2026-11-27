@@ -1,0 +1,27 @@
+{
+  "name": "flagsmith-devkit",
+  "displayName": "Flagsmith DevKit",
+  "description": "Flagsmith flags in the editor: hover, CodeLens, quick-fix, environment switcher, local overrides.",
+  "version": "0.1.0",
+  "publisher": "flagsmith-devkit",
+  "private": true,
+  "license": "MIT",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["workspaceContains:.flagsmith-devkit.json"],
+  "contributes": {},
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "package": "vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@flagsmith-devkit/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.2.1"
+  }
+}
