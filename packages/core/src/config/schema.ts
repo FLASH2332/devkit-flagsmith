@@ -19,6 +19,7 @@ export const DEFAULT_FUNCTIONS = [
 
 /** .flagsmith-devkit.json */
 export const DevkitConfigSchema = z.object({
+  $schema: z.string().optional(),
   apiUrl: z.string().url().default("http://localhost:8000/api/v1"),
   dashboardUrl: z.string().url().optional(),
   projectId: z.number().int().positive(),

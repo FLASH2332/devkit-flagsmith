@@ -19,5 +19,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Config JSON schemas are up to date
+        run: pnpm --filter @flagsmith-devkit/core schemas && git diff --exit-code -- packages/vscode/schemas
       - name: Action bundle is committed and up to date
         run: git diff --exit-code -- packages/action/dist

@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `devkit codegen` now uses the shared `runCodegen()` and reports unchanged files.
 
 ### Added
+- JSON Schemas for `.flagsmith-devkit.json`, `flags.deps.yaml` and `flags.experiments.yaml`, generated from the zod schemas (`pnpm --filter @flagsmith-devkit/core schemas`). The extension registers them so editors validate and autocomplete these files, and CI checks the schemas are current.
 - `devkit experiments` lists experiments with each flag's state per environment and the files they touch. `devkit experiments sync [--dry-run]` creates missing experiment flags, tags each flag `exp:<name>` in Flagsmith and regenerates types.
 - Running-experiment guard: `devkit check --base <ref>` and the Action (which defaults to the PR base) report an error when a running experiment's flag bundle changes, and a warning when a PR edits files a running experiment uses or removes a running experiment without marking it done.
 - Flag expiry and ownership (feature 11): `@flag-owner` and `@expires` comment annotations, keyed or placed above a flag check. `devkit check` and the Action report expired flags as errors and flags expiring within `expiry.warnDays` as warnings, and can optionally require an owner. `devkit health` gains Owner and Expires columns, and VS Code shows them as diagnostics, in the hover and in CodeLens.

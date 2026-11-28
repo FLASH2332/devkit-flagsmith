@@ -41253,6 +41253,7 @@ var DEFAULT_FUNCTIONS = [
   "get_feature_value"
 ];
 var DevkitConfigSchema = external_exports.object({
+  $schema: external_exports.string().optional(),
   apiUrl: external_exports.string().url().default("http://localhost:8000/api/v1"),
   dashboardUrl: external_exports.string().url().optional(),
   projectId: external_exports.number().int().positive(),
