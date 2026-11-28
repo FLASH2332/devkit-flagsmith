@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ADMIN, ENVIRONMENTS, FLAGS, ORGANISATION, PROJECT, ROLLOUTS } from "./seed-data.js";
+import { ADMIN, BETA_SEGMENT, ENVIRONMENTS, FLAGS, IDENTITIES, ORGANISATION, PROJECT, ROLLOUTS } from "./seed-data.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const API = process.env.FLAGSMITH_API_URL ?? "http://localhost:8000/api/v1";
@@ -114,6 +114,7 @@ async function main() {
   console.log(`  flags: ${FLAGS.map((f) => f.name).join(", ")}`);
 
   await seedRollouts(project.id, envs, featureIds);
+  await seedDemoUsers(project.id, envs, featureIds);
 
   backdateFeatures(project.id);
   await ensureAdminKey(org.id);
@@ -141,6 +142,46 @@ async function seedRollouts(projectId: number, envs: Record<string, { id: number
     await http("POST", "/features/featurestates/", { feature: featureId, environment: envId, feature_segment: fs.id, enabled: true });
   }
   console.log(`  rollouts: ${ROLLOUTS.map((r) => `${r.flag} ${r.percent}% in ${r.environment}`).join(", ")}`);
+}
+
+/** A beta segment override plus identities with traits (used by the "why this flag?" demo). */
+async function seedDemoUsers(projectId: number, envs: Record<string, { id: number; api_key: string }>, featureIds: Record<string, number>) {
+  const { name, trait, value, flag, environment } = BETA_SEGMENT;
+  const segments = list(await http<any>("GET", `/projects/${projectId}/segments/?page_size=100`));
+  const segment =
+    segments.find((s: any) => s.name === name) ??
+    (await http("POST", `/projects/${projectId}/segments/`, {
+      name,
+      project: projectId,
+      rules: [{ type: "ALL", rules: [{ type: "ANY", rules: [], conditions: [{ operator: "EQUAL", property: trait, value }] }], conditions: [] }],
+    }));
+  const envId = envs[environment]!.id;
+  const featureId = featureIds[flag]!;
+  const overrides = list(await http<any>("GET", `/features/feature-segments/?environment=${envId}&feature=${featureId}`));
+  if (!overrides.some((fs: any) => fs.segment === segment.id)) {
+    const fs = await http("POST", "/features/feature-segments/", { feature: featureId, segment: segment.id, environment: envId });
+    await http("POST", "/features/featurestates/", { feature: featureId, environment: envId, feature_segment: fs.id, enabled: true });
+  }
+
+  for (const user of IDENTITIES) {
+    const envKey = envs[user.environment]!.api_key;
+    // The SDK identify endpoint creates the identity and stores its traits.
+    const res = await fetch(`${API}/identities/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Environment-Key": envKey },
+      body: JSON.stringify({ identifier: user.identifier, traits: Object.entries(user.traits).map(([trait_key, trait_value]) => ({ trait_key, trait_value })) }),
+    });
+    if (!res.ok) throw new Error(`identify ${user.identifier} -> ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!user.override) continue;
+    const found = list(await http<any>("GET", `/environments/${envKey}/identities/?q=${encodeURIComponent(user.identifier)}`));
+    const identity = found.find((i: any) => i.identifier === user.identifier);
+    if (!identity) throw new Error(`identity ${user.identifier} not found after creating it`);
+    const id = featureIds[user.override.flag]!;
+    const states = list(await http<any>("GET", `/environments/${envKey}/identities/${identity.id}/featurestates/`));
+    if (states.some((s: any) => s.feature === id)) continue;
+    await http("POST", `/environments/${envKey}/identities/${identity.id}/featurestates/`, { feature: id, enabled: user.override.enabled });
+  }
+  console.log(`  demo users: ${IDENTITIES.map((u) => u.identifier).join(", ")} (segment ${name})`);
 }
 
 /** created_date is read-only in the API, so set it through the Django shell (best effort). */

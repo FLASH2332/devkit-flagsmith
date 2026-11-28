@@ -39,3 +39,13 @@ export const FLAGS: SeedFlag[] = [
 export const ROLLOUTS: { flag: string; environment: EnvName; percent: number }[] = [
   { flag: "new_checkout", environment: "production", percent: 25 },
 ];
+
+/** Trait-based segment with an override, so `explain_flag_for_identity` has a segment path to show. */
+export const BETA_SEGMENT = { name: "beta_testers", trait: "beta", value: "true", flag: "search_v2", environment: "staging" as EnvName };
+
+/** Demo identities: a segment match, an identity override and a plain user (environment default). */
+export const IDENTITIES: { identifier: string; environment: EnvName; traits: Record<string, string | boolean>; override?: { flag: string; enabled: boolean } }[] = [
+  { identifier: "user_42", environment: "staging", traits: { beta: true, plan: "pro" } },
+  { identifier: "user_7", environment: "staging", traits: { plan: "free" }, override: { flag: "search_v2", enabled: true } },
+  { identifier: "user_99", environment: "staging", traits: { plan: "free" } },
+];
