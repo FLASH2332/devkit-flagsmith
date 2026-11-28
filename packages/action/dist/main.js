@@ -41408,6 +41408,25 @@ function ageInDays(isoDate, now = /* @__PURE__ */ new Date()) {
   return Math.max(0, Math.floor((now.getTime() - Date.parse(isoDate)) / DAY_MS));
 }
 
+// ../core/src/analysis/suggest.ts
+function editDistance(a, b) {
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = tmp;
+    }
+  }
+  return prev[b.length];
+}
+function suggestKeys(key, known, max = 3) {
+  const limit = Math.max(2, Math.floor(key.length / 3));
+  return [...known].map((k) => ({ k, d: editDistance(key.toLowerCase(), k.toLowerCase()) })).filter(({ d }) => d <= limit).sort((a, b) => a.d - b.d || a.k.localeCompare(b.k)).slice(0, max).map(({ k }) => k);
+}
+
 // ../core/src/analysis/stale.ts
 function findStale(snapshot, refs, opts) {
   const findings = [];
@@ -41415,11 +41434,13 @@ function findStale(snapshot, refs, opts) {
   const known = new Set(snapshot.flags.map((f) => f.name));
   for (const [key, keyRefs] of byKey) {
     if (known.has(key)) continue;
+    const [suggestion] = suggestKeys(key, known, 1);
     findings.push({
       check: "missing",
       severity: "error",
       flag: key,
-      message: `"${key}" is used in code but does not exist in Flagsmith (typo or deleted flag).`,
+      message: suggestion ? `"${key}" does not exist in Flagsmith. Did you mean "${suggestion}"?` : `"${key}" is used in code but does not exist in Flagsmith (typo or deleted flag).`,
+      suggestion,
       refs: keyRefs
     });
   }

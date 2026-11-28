@@ -8,7 +8,11 @@ describe("findStale", () => {
   const findings = findStale(SNAPSHOT, refs, { maxAgeDays: 90, now: NOW });
   const by = (check: string) => findings.filter((f) => f.check === check).map((f) => f.flag);
 
-  it("flags typos as missing", () => expect(by("missing")).toEqual(["new_chekout"]));
+  it("flags typos as missing, with a suggestion", () => {
+    expect(by("missing")).toEqual(["new_chekout"]);
+    expect(findings.find((f) => f.check === "missing")).toMatchObject({ suggestion: "new_checkout" });
+    expect(findings.find((f) => f.check === "missing")!.message).toContain(`Did you mean "new_checkout"?`);
+  });
   it("flags unreferenced flags as unused", () => expect(by("unused")).toEqual(["old_pricing"]));
   it("flags old, uniform flags as stale", () => expect(by("stale")).toEqual(["dark_mode"]));
 });

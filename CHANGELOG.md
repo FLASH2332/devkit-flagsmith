@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Changed
+- Missing-key findings now include a "did you mean" suggestion in the CLI, the PR comment and the annotations.
 - `devkit codegen` now uses the shared `runCodegen()` and reports unchanged files.
 
 ### Added
