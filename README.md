@@ -22,8 +22,8 @@ You need **Node 20+**, **pnpm** and **Docker**.
 
 ```bash
 pnpm install
-pnpm flagsmith:up        # self-hosted Flagsmith at http://localhost:8000
-pnpm seed                # demo org, project, dev/staging/prod, 8 flags; writes FLAGSMITH_ADMIN_KEY to .env
+pnpm bootstrap           # starts self-hosted Flagsmith (http://localhost:8000) and seeds it:
+                         # demo org, project, dev/staging/prod, 8 flags, a 25% rollout; writes FLAGSMITH_ADMIN_KEY to .env
 
 cd examples/demo-app
 pnpm devkit health       # per-flag health dashboard
