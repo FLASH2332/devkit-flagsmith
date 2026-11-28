@@ -76,6 +76,12 @@
         "command": "flagsmithDevkit.openInDashboard",
         "title": "Open in Flagsmith dashboard",
         "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithDevkit.generateTests",
+        "title": "Generate flag tests",
+        "category": "Flagsmith",
+        "icon": "$(beaker)"
       }
     ],
     "views": {

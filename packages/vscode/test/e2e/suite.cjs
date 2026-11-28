@@ -83,5 +83,15 @@ exports.run = async function run() {
   });
   results.push(`overlap view: opened "${tab.label}"`);
 
+  // 8. Test generation opens the generated file for a flag.
+  await vscode.commands.executeCommand("flagsmithDevkit.generateTests", "dark_mode");
+  const generated = await until(
+    () => vscode.window.activeTextEditor?.document.uri.fsPath.endsWith("dark_mode.flags.test.ts") && vscode.window.activeTextEditor.document,
+    "generated test file",
+    10000,
+  );
+  assert.ok(generated.getText().includes("dark_mode on"), "generated combinations");
+  results.push(`testgen: opened ${path.basename(generated.uri.fsPath)}`);
+
   console.log("\nE2E RESULTS\n" + results.map((r) => "  ✔ " + r).join("\n"));
 };

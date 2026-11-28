@@ -2,9 +2,13 @@ import * as vscode from "vscode";
 import {
   createFlag,
   dashboardFlagUrl,
+  detectCollisions,
   ensureGitignored,
   parseOverrideValue,
+  planFlagTests,
   runCodegen,
+  testTargets,
+  writeFlagTests,
   setFlagEnabled,
   setLocalOverride,
   unsetLocalOverride,
@@ -178,6 +182,42 @@ export function registerCommands(store: FlagStore): vscode.Disposable {
     }),
 
     reg("showOverlap", () => showOverlap(store)),
+
+    // Test generation: every flag combination for each code path.
+    reg("generateTests", async (key?: string, experiment?: string) => {
+      if (!store.ws || !store.snapshot) return;
+      if (!key && !experiment) {
+        const picked = await vscode.window.showQuickPick(
+          [
+            ...store.ws.experiments.experiments
+              .filter((e) => e.status !== "done")
+              .map((e) => ({ label: `$(beaker) ${e.name}`, description: `experiment · ${e.flags.join(", ")}`, experiment: e.name, key: undefined as string | undefined })),
+            ...store.keys().map((k) => ({ label: `$(flag) ${k}`, description: "flag", key: k, experiment: undefined as string | undefined })),
+          ],
+          { placeHolder: "Generate tests for a flag or an experiment" },
+        );
+        if (!picked) return;
+        key = picked.key;
+        experiment = picked.experiment;
+      }
+      const collisions = await detectCollisions(store.ws.root, store.ws.experiments, store.refs);
+      const plans = testTargets(store.ws, store.snapshot, store.refs, collisions, { key, experiment }).map((t) =>
+        planFlagTests(store.ws!, store.refs, t),
+      );
+      const [result] = writeFlagTests(store.ws.root, plans, {
+        framework: store.ws.config.testgen.framework,
+        sdkImport: store.ws.config.testgen.sdkImport,
+      });
+      if (!result) return;
+      const plan = plans[0]!;
+      const possible = plan.combos.filter((c) => !c.impossible).length;
+      const note =
+        result.status === "kept-edited"
+          ? "kept your edited file (run `devkit testgen --force` to regenerate)"
+          : `${possible} combinations × ${plan.paths.length} code paths`;
+      void vscode.window.setStatusBarMessage(`$(beaker) ${result.file}: ${note}`, 5000);
+      await vscode.window.showTextDocument(vscode.Uri.file(`${store.ws.root}/${result.file}`));
+    }),
 
     reg("openInDashboard", async (key?: string) => {
       if (!store.ws) return;

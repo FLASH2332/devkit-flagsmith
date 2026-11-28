@@ -62,3 +62,13 @@ export { checkExpiry, type ExpiryOptions } from "./analysis/expiry.js";
 export { guardRunningExperiments, type GuardInput } from "./analysis/experiment-guard.js";
 export { EXPERIMENT_TAG_PREFIX, syncExperiments, type SyncAction } from "./experiments/sync.js";
 export { gitChangedFiles, gitFileAtBase, gitRoot } from "./git/git.js";
+export {
+  generateTestFile,
+  planFlagTests,
+  testTargets,
+  writeFlagTests,
+  type FlagTestPlan,
+  type TestFramework,
+  type TestgenResult,
+  type TestTarget,
+} from "./codegen/tests.js";

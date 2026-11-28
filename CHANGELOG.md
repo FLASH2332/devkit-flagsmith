@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `devkit codegen` now uses the shared `runCodegen()` and reports unchanged files.
 
 ### Added
+- Test generation: `devkit testgen [key] [-x experiment] [--framework vitest|jest] [--force] [--check]` writes one test file per flag or experiment that covers every on/off combination users can get. Combinations ruled out by `flags.deps.yaml` or a shared layer become `it.skip` with the reason, and each code path reading the flags gets an `it.todo`. Edited files are never overwritten without `--force`, and `--check` fails CI when tests are missing or outdated. VS Code adds a **Generate flag tests** command and a hover link. Scanning now ignores `*.flags.test.*` files.
 - Collision guard (feature 14) also detects shared components (inferred from the component enclosing each flag check) and routes (declared, or inferred from `app/` and `pages/` files). New `devkit collisions` command file.
 - Experiment layers (14b): `layer:` in `flags.experiments.yaml` makes experiments mutually exclusive, so their overlap is reported as info. Codegen emits `LAYERS` and a deterministic `layerTraits(identity)`, and `experiments sync` creates the `layer_<layer>__<experiment>` trait segments.
 - Combination preview (14c): `devkit collisions --combos`, the PR comment and the VS Code overlap view show which flag combinations users get in each environment, based on rollout %.

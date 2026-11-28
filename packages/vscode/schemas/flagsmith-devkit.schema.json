@@ -124,6 +124,29 @@
       "additionalProperties": false,
       "default": {}
     },
+    "testgen": {
+      "type": "object",
+      "properties": {
+        "outDir": {
+          "type": "string",
+          "default": "src/__flags__"
+        },
+        "framework": {
+          "type": "string",
+          "enum": [
+            "vitest",
+            "jest"
+          ],
+          "default": "vitest"
+        },
+        "sdkImport": {
+          "type": "string",
+          "default": "@flagsmith-devkit/sdk"
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
     "watch": {
       "type": "object",
       "properties": {

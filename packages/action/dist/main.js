@@ -37016,7 +37016,7 @@ var require_out4 = __commonJS({
 });
 
 // src/main.ts
-var import_node_path6 = require("path");
+var import_node_path7 = require("path");
 var core = __toESM(require_core());
 var github = __toESM(require_github());
 
@@ -41273,6 +41273,12 @@ var DevkitConfigSchema = external_exports.object({
   expiry: external_exports.object({ warnDays: external_exports.number().int().nonnegative().default(7) }).default({}),
   ownership: external_exports.object({ required: external_exports.boolean().default(false) }).default({}),
   cache: external_exports.object({ ttlSeconds: external_exports.number().int().nonnegative().default(30) }).default({}),
+  testgen: external_exports.object({
+    outDir: external_exports.string().default("src/__flags__"),
+    framework: external_exports.enum(["vitest", "jest"]).default("vitest"),
+    /** Module that exports mockFlags (the DevKit SDK, or your own wrapper). */
+    sdkImport: external_exports.string().default("@flagsmith-devkit/sdk")
+  }).default({}),
   watch: external_exports.object({ intervalSeconds: external_exports.number().int().positive().default(15) }).default({})
 });
 var DepsFileSchema = external_exports.object({
@@ -41412,6 +41418,7 @@ function toConstName(key) {
 // ../core/src/scanner/scan.ts
 var import_promises = require("fs/promises");
 var import_fast_glob = __toESM(require_out4(), 1);
+var GENERATED_TESTS = "**/*.flags.test.*";
 var COMPONENT_DECL = /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+([A-Z][A-Za-z0-9_]*)|class\s+([A-Z][A-Za-z0-9_]*)|(?:const|let)\s+([A-Z][A-Za-z0-9_]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:memo|forwardRef|async|\(|function|[a-z_]\w*\s*=>))/;
 function enclosingComponent(lines, lineIdx) {
   for (let i = lineIdx; i >= 0 && i >= lineIdx - 300; i--) {
@@ -41466,7 +41473,7 @@ function scanText(text, file, opts = {}) {
   return refs.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 async function scanWorkspace(root, config, knownKeys) {
-  const files = await (0, import_fast_glob.default)(config.scan.include, { cwd: root, ignore: config.scan.exclude, dot: false });
+  const files = await (0, import_fast_glob.default)(config.scan.include, { cwd: root, ignore: [...config.scan.exclude, GENERATED_TESTS], dot: false });
   const opts = { functions: config.scan.functions, constName: config.codegen.constName, knownKeys };
   const results = await Promise.all(
     files.map(async (file) => scanText(await (0, import_promises.readFile)(`${root}/${file}`, "utf8"), file, opts))
@@ -41533,7 +41540,7 @@ function mergeAnnotations(annotations) {
   return map;
 }
 async function scanAnnotations(root, config, refs) {
-  const files = await (0, import_fast_glob2.default)(config.scan.include, { cwd: root, ignore: config.scan.exclude });
+  const files = await (0, import_fast_glob2.default)(config.scan.include, { cwd: root, ignore: [...config.scan.exclude, GENERATED_TESTS] });
   const refsByFile = /* @__PURE__ */ new Map();
   for (const r of refs) refsByFile.set(r.file, [...refsByFile.get(r.file) ?? [], r]);
   const results = await Promise.all(
@@ -42021,6 +42028,11 @@ async function runChecks(ws, snapshot, refs, opts = {}) {
 var import_node_fs4 = require("fs");
 var import_node_path5 = require("path");
 
+// ../core/src/codegen/tests.ts
+var import_node_crypto = require("crypto");
+var import_node_fs5 = require("fs");
+var import_node_path6 = require("path");
+
 // src/comment.ts
 var MARKER = "<!-- flagsmith-devkit-report -->";
 var ICON = { error: "\u{1F534}", warning: "\u{1F7E1}", info: "\u{1F535}" };
@@ -42118,7 +42130,7 @@ async function upsertComment(token, body) {
   else await octokit.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
 }
 async function run() {
-  const workdir = (0, import_node_path6.resolve)(core.getInput("working-directory") || ".");
+  const workdir = (0, import_node_path7.resolve)(core.getInput("working-directory") || ".");
   const failOn = core.getInput("fail-on") || "error";
   if (!(failOn in RANK)) throw new Error(`fail-on must be error, warning or info (got ${failOn})`);
   const apiUrl = core.getInput("flagsmith-api-url");
@@ -42143,14 +42155,14 @@ async function run() {
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
   for (const f of report.findings) {
     const r = f.refs?.[0];
-    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path6.relative)(repoRoot, (0, import_node_path6.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
+    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path7.relative)(repoRoot, (0, import_node_path7.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
     if (f.severity === "error") core.error(f.message, props);
     else if (f.severity === "warning") core.warning(f.message, props);
     else core.notice(f.message, props);
   }
   const passed = !report.findings.some((f) => RANK[f.severity] <= RANK[failOn]);
   const pr = github.context.payload.pull_request;
-  const relDir = (0, import_node_path6.relative)(repoRoot, ws.root).replace(/\\/g, "/");
+  const relDir = (0, import_node_path7.relative)(repoRoot, ws.root).replace(/\\/g, "/");
   const linkBase = pr ? `${github.context.serverUrl}/${github.context.repo.owner}/${github.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}` : void 0;
   const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
   const combinations = collisionGroups(report.collisions.collisions).map((g) => previewCombinations(snapshot, ws.experiments, g, envs));

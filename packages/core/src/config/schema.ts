@@ -43,6 +43,14 @@ export const DevkitConfigSchema = z.object({
   expiry: z.object({ warnDays: z.number().int().nonnegative().default(7) }).default({}),
   ownership: z.object({ required: z.boolean().default(false) }).default({}),
   cache: z.object({ ttlSeconds: z.number().int().nonnegative().default(30) }).default({}),
+  testgen: z
+    .object({
+      outDir: z.string().default("src/__flags__"),
+      framework: z.enum(["vitest", "jest"]).default("vitest"),
+      /** Module that exports mockFlags (the DevKit SDK, or your own wrapper). */
+      sdkImport: z.string().default("@flagsmith-devkit/sdk"),
+    })
+    .default({}),
   watch: z.object({ intervalSeconds: z.number().int().positive().default(15) }).default({}),
 });
 export type DevkitConfig = z.infer<typeof DevkitConfigSchema>;

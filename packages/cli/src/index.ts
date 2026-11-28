@@ -10,6 +10,7 @@ import { registerHealth } from "./commands/health.js";
 import { registerLocal } from "./commands/local.js";
 import { registerRefs } from "./commands/refs.js";
 import { registerStale } from "./commands/stale.js";
+import { registerTestgen } from "./commands/testgen.js";
 import { registerWatch } from "./commands/watch.js";
 import { Context, type GlobalOptions } from "./context.js";
 import { pc } from "./output/format.js";
@@ -35,6 +36,7 @@ registerFlags(program, ctx);
 registerCheck(program, ctx);
 registerCollisions(program, ctx);
 registerExperiments(program, ctx);
+registerTestgen(program, ctx);
 registerWatch(program, ctx);
 
 program.parseAsync().catch((err: unknown) => {

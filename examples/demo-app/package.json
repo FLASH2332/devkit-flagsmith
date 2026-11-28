@@ -5,13 +5,15 @@
   "description": "Sample app used to demo Flagsmith DevKit.",
   "scripts": {
     "devkit": "tsx ../../packages/cli/src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@flagsmith-devkit/sdk": "workspace:*",
     "react": "^18.3.1"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12"
+    "@types/react": "^18.3.12",
+    "vitest": "^2.1.8"
   }
 }

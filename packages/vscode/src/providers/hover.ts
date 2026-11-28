@@ -71,6 +71,7 @@ export function registerHover(store: FlagStore): vscode.Disposable {
           `\n[$(sync) Turn ${on ? "off" : "on"} in ${store.env}](${cmdLink("flagsmithDevkit.toggleFlag", [flag.name, store.env])})`,
           `[$(beaker) Override locally](${cmdLink("flagsmithDevkit.setLocalOverride", [flag.name])})`,
           `[$(references) Usages](${cmdLink("flagsmithDevkit.findUsages", [flag.name])})`,
+          `[$(beaker) Generate tests](${cmdLink("flagsmithDevkit.generateTests", [flag.name])})`,
           `[$(link-external) Open in Flagsmith](${dashboardFlagUrl(store.ws, env?.apiKey, flag.id)})`,
         ].join(" · "),
       );

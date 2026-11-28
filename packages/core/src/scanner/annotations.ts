@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import fg from "fast-glob";
 import type { DevkitConfig } from "../config/schema.js";
 import { FLAG_KEY } from "./patterns.js";
-import type { FlagRef } from "./scan.js";
+import { GENERATED_TESTS, type FlagRef } from "./scan.js";
 
 /**
  * Feature 11. Ownership and expiry live next to the code, in comments:
@@ -86,7 +86,7 @@ export function mergeAnnotations(annotations: FlagAnnotation[]): Map<string, Fla
 
 /** Scan the workspace for annotations (uses the same file globs as the reference scanner). */
 export async function scanAnnotations(root: string, config: DevkitConfig, refs: FlagRef[]): Promise<FlagAnnotation[]> {
-  const files = await fg(config.scan.include, { cwd: root, ignore: config.scan.exclude });
+  const files = await fg(config.scan.include, { cwd: root, ignore: [...config.scan.exclude, GENERATED_TESTS] });
   const refsByFile = new Map<string, FlagRef[]>();
   for (const r of refs) refsByFile.set(r.file, [...(refsByFile.get(r.file) ?? []), r]);
   const results = await Promise.all(
