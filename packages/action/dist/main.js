@@ -41652,11 +41652,12 @@ function envDiffFindings(snapshot, from, to) {
     const a = flag.states[from];
     const b = flag.states[to];
     if (a?.enabled && b && !b.enabled) {
+      const partial = b.segmentOverrides === 0 ? "" : b.rolloutPercent === null ? " (on for targeted segments)" : b.rolloutPercent > 0 ? ` (${b.rolloutPercent}% rollout)` : "";
       out.push({
         check: "env-diff",
         severity: "info",
         flag: flag.name,
-        message: `"${flag.name}" is on in ${from} but off in ${to}.`
+        message: `"${flag.name}" is on in ${from} but off in ${to}${partial}.`
       });
     }
   }
