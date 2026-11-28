@@ -143,7 +143,8 @@ devkit-flagsmith/
 - [x] 4. **Deps + collisions**: `deps.ts` (8) and `collisions.ts` (14, simple version: experiments sharing a file). Add a `check` command that runs every check.
 - [x] 5. **Action** (7): runs `check`, posts a sticky comment, fails on errors. Bundle with esbuild into `dist/`.
 - [x] 6. **VS Code** (Nov 28): diagnostics + quick-fix (5), hover/toggle (4), CodeLens (9), env switcher (10), local-override status bar, overlap webview, search palette (12).
-- [ ] 7. **Ship** (README done; demo video and submission still to do) (Nov 29): README, demo-app polish, video. Stretch only if time remains: expiry (11), bundle helper (1b), watch (N3), agent (13).
+- [ ] 7. **Ship** (README done; demo video and submission still to do)
+- [x] 8. **Last-priority items (Nov 28)**: expiry & ownership (11); experiments sync, JSON schemas and running-experiment guard (1b); component/route collisions, layers and combination preview (14, 14b, 14c); rollout % and last change in CodeLens (9); study checks (see RESEARCH.md); `watch` tested; one-command `pnpm bootstrap`; clean-clone install verified. Out of scope by decision: the "Should this be a flag?" agent (13). (Nov 29): README, demo-app polish, video. Stretch only if time remains: expiry (11), bundle helper (1b), watch (N3), agent (13).
 
 ## Verification
 - `pnpm install && pnpm -r build && pnpm -r test` passes.
