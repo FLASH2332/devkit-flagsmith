@@ -7,7 +7,7 @@
   "private": true,
   "license": "MIT",
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.101.0"
   },
   "categories": [
     "Other"
@@ -159,10 +159,11 @@
     "test:e2e": "node test/e2e/run.mjs"
   },
   "dependencies": {
-    "@flagsmith-devkit/core": "workspace:*"
+    "@flagsmith-devkit/core": "workspace:*",
+    "@flagsmith-devkit/mcp": "workspace:*"
   },
   "devDependencies": {
-    "@types/vscode": "^1.90.0",
+    "@types/vscode": "^1.101.0",
     "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.2.1"
   },
