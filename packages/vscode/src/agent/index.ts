@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import * as vscode from "vscode";
-import { getPlan, type Plan } from "@flagsmith-devkit/core";
+import { getPlan, planFingerprint, type Plan } from "@flagsmith-devkit/core";
 import type { FlagStore } from "../state.js";
 import { FeatureRequests } from "./feature-requests.js";
 import { registerMcpProvider, writeMcpConfig } from "./mcp.js";
@@ -14,7 +14,7 @@ import { PlansTree } from "./plans-tree.js";
 export function registerAgent(context: vscode.ExtensionContext, store: FlagStore): vscode.Disposable {
   const output = vscode.window.createOutputChannel("Flagsmith DevKit Agent");
   const log = (msg: string) => output.appendLine(`[${new Date().toLocaleTimeString()}] ${msg}`);
-  const disposables: vscode.Disposable[] = [output];
+  const disposables: vscode.Disposable[] = [];
   const guard = (what: string, fn: () => vscode.Disposable | void) => {
     try {
       const d = fn();
@@ -27,7 +27,8 @@ export function registerAgent(context: vscode.ExtensionContext, store: FlagStore
   const review = new PlanReview(store, log);
   const tree = new PlansTree(store);
   const features = new FeatureRequests(context, store, log);
-  disposables.push(review, features);
+  // Registered at once so the poller's timer is disposed even if a later step throws.
+  context.subscriptions.push(output, review, features);
 
   guard("MCP server registration", () => registerMcpProvider(context, store, log));
 
@@ -64,9 +65,10 @@ export function registerAgent(context: vscode.ExtensionContext, store: FlagStore
       if (plan?.status !== "pending") return;
       notified.add(id);
       log(`Agent proposed ${id}: ${plan.title}`);
+      const seen = planFingerprint(plan);
       void vscode.window.showInformationMessage(`Agent proposed: ${plan.title}`, "Review", "Approve", "Reject").then((pick) => {
         if (pick === "Review") return vscode.commands.executeCommand("flagsmithDevkit.reviewPlan", id);
-        if (pick === "Approve") return vscode.commands.executeCommand("flagsmithDevkit.approvePlan", id);
+        if (pick === "Approve") return vscode.commands.executeCommand("flagsmithDevkit.approvePlan", id, seen);
         if (pick === "Reject") return vscode.commands.executeCommand("flagsmithDevkit.rejectPlan", id);
       });
     };
@@ -90,33 +92,36 @@ export function registerAgent(context: vscode.ExtensionContext, store: FlagStore
     });
 
   /** Plan id from a command argument (id string or tree item), else ask. */
-  const planId = async (arg: unknown, placeHolder: string): Promise<string | undefined> => {
-    if (typeof arg === "string") return arg;
-    if (arg && typeof arg === "object" && "id" in arg && typeof arg.id === "string") return arg.id;
+  const planId = async (arg: unknown, placeHolder: string): Promise<{ id: string; seen?: string } | undefined> => {
+    if (typeof arg === "string") return { id: arg };
+    // A tree item is the plan as it was listed.
+    if (arg && typeof arg === "object" && "id" in arg && typeof arg.id === "string") {
+      return { id: arg.id, seen: "actions" in arg ? planFingerprint(arg as Plan) : undefined };
+    }
     const { pending } = tree.plans();
     if (!pending.length) {
       void vscode.window.showInformationMessage("No changes are waiting for approval.");
       return undefined;
     }
     const picked = await vscode.window.showQuickPick(
-      pending.map((p) => ({ label: p.title, description: p.source, detail: p.reason, id: p.id })),
+      pending.map((p) => ({ label: p.title, description: p.source, detail: p.reason, id: p.id, seen: planFingerprint(p) })),
       { placeHolder },
     );
-    return picked?.id;
+    return picked && { id: picked.id, seen: picked.seen };
   };
 
   disposables.push(
     reg("reviewPlan", async (arg?: unknown) => {
-      const id = await planId(arg, "Change to review");
-      if (id) review.open(id);
+      const picked = await planId(arg, "Change to review");
+      if (picked) review.open(picked.id);
     }),
-    reg("approvePlan", async (arg?: unknown) => {
-      const id = await planId(arg, "Change to approve and apply");
-      if (id) await review.approve(id);
+    reg("approvePlan", async (arg?: unknown, seen?: unknown) => {
+      const picked = await planId(arg, "Change to approve and apply");
+      if (picked) await review.approve(picked.id, typeof seen === "string" ? seen : picked.seen);
     }),
     reg("rejectPlan", async (arg?: unknown) => {
-      const id = await planId(arg, "Change to reject");
-      if (id) review.reject(id);
+      const picked = await planId(arg, "Change to reject");
+      if (picked) review.reject(picked.id);
     }),
     reg("refreshPlans", () => review.changed()),
     reg("writeMcpConfig", () => writeMcpConfig(context, store)),

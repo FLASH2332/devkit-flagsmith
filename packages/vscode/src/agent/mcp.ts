@@ -43,6 +43,8 @@ export function registerMcpProvider(context: vscode.ExtensionContext, store: Fla
 export async function writeMcpConfig(context: vscode.ExtensionContext, store: FlagStore): Promise<void> {
   if (!store.ws) throw new Error("No .flagsmith-devkit.json loaded in this workspace.");
   const root = store.ws.root;
+  // Agents read config from the folder they are opened in, which can sit above the DevKit config.
+  const dir = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(root))?.uri.fsPath ?? root;
   const picks = await vscode.window.showQuickPick(
     [
       { label: "Claude Code / Cursor", description: MCP_TARGETS.claude.file, target: "claude" as McpConfigTarget, picked: true },
@@ -58,7 +60,7 @@ export async function writeMcpConfig(context: vscode.ExtensionContext, store: Fl
   const serverPath = context.asAbsolutePath("dist/mcp.js");
   const written: string[] = [];
   for (const { target } of picks) {
-    const file = join(root, MCP_TARGETS[target].file);
+    const file = join(dir, MCP_TARGETS[target].file);
     let text: string;
     try {
       text = mergeMcpConfig(existsSync(file) ? readFileSync(file, "utf8") : undefined, target, serverPath, root);
@@ -70,8 +72,8 @@ export async function writeMcpConfig(context: vscode.ExtensionContext, store: Fl
     written.push(MCP_TARGETS[target].file);
   }
   const open = await vscode.window.showInformationMessage(
-    `Flagsmith DevKit MCP server added to ${written.join(" and ")}. Restart the agent to pick it up.`,
+    `Flagsmith DevKit MCP server added to ${written.join(" and ")}. Restart the agent to pick it up. It needs node on PATH; run this again after updating the extension.`,
     "Open",
   );
-  if (open) await vscode.window.showTextDocument(vscode.Uri.file(join(root, written[0]!)));
+  if (open) await vscode.window.showTextDocument(vscode.Uri.file(join(dir, written[0]!)));
 }

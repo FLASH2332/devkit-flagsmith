@@ -38,9 +38,10 @@ export class PlansTree implements vscode.TreeDataProvider<Plan> {
   getTreeItem(plan: Plan): vscode.TreeItem {
     const item = new vscode.TreeItem(plan.title, vscode.TreeItemCollapsibleState.None);
     item.id = plan.id;
-    item.iconPath = ICON[plan.status];
+    item.iconPath = ICON[plan.status] ?? ICON.failed;
     item.description = plan.status === "pending" ? ago(plan.createdAt) : `${plan.status} · ${ago(plan.decidedAt ?? plan.createdAt)}`;
-    item.tooltip = new vscode.MarkdownString(`**${plan.title}** (${plan.status})\n\n${plan.reason}\n\n${plan.preview}`);
+    // Plain text: title, reason and preview are written by the agent.
+    item.tooltip = `${plan.title} (${plan.status})\n\n${plan.reason}\n\n${plan.preview}`;
     item.contextValue = `plan.${plan.status}`;
     item.command = { command: "flagsmithDevkit.reviewPlan", title: "Review change", arguments: [plan.id] };
     return item;

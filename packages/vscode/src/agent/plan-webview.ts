@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
-import { applyPlan, getPlan, planTouchesProtected, setPlanStatus, type Plan } from "@flagsmith-devkit/core";
+import { applyPlan, getPlan, planFingerprint, planTouchesProtected, setPlanStatus, type Plan } from "@flagsmith-devkit/core";
 import { ago, type FlagStore } from "../state.js";
 import { escapeHtml as esc, renderMarkdown } from "./markdown.js";
 
-const decidable = (p: Plan) => p.status === "pending" || p.status === "approved";
+// Only pending plans can be decided; "approved" means someone (here or the CLI) is applying it right now.
+const decidable = (p: Plan) => p.status === "pending";
+const FINGERPRINT = /^[0-9a-f]{64}$/;
 
 /**
  * Human side of the agent flow: the "Review change" webview plus the approve / reject actions
@@ -46,8 +48,11 @@ export class PlanReview implements vscode.Disposable {
     panel.iconPath = new vscode.ThemeIcon("git-pull-request");
     this.panels.set(id, panel);
     panel.onDidDispose(() => this.panels.delete(id));
-    panel.webview.onDidReceiveMessage((msg: { type?: string }) => {
-      const run = msg.type === "approve" ? this.approve(id) : msg.type === "reject" ? Promise.resolve(this.reject(id)) : undefined;
+    panel.webview.onDidReceiveMessage((msg: { type?: string; fingerprint?: unknown }) => {
+      // The fingerprint names exactly what the page showed; approving anything else is refused.
+      const seen = typeof msg.fingerprint === "string" && FINGERPRINT.test(msg.fingerprint) ? msg.fingerprint : undefined;
+      const run =
+        msg.type === "approve" && seen ? this.approve(id, seen) : msg.type === "reject" ? Promise.resolve(this.reject(id)) : undefined;
       run?.catch((err: Error) => {
         this.log(`Plan ${id}: ${err.message}`);
         void vscode.window.showErrorMessage(`Flagsmith DevKit: ${err.message}`);
@@ -57,30 +62,41 @@ export class PlanReview implements vscode.Disposable {
     this.render(id, plan);
   }
 
-  async approve(id: string): Promise<void> {
+  /**
+   * Approve and apply. `seen` is the fingerprint of the plan as the person saw it (page, notification,
+   * list); the apply is refused if the plan file differs from that.
+   */
+  async approve(id: string, seen?: string): Promise<void> {
     const ws = this.store.ws;
     const plan = this.plan(id);
     if (!ws || this.busy.has(id)) return;
     if (!decidable(plan)) {
       void vscode.window.showInformationMessage(`"${plan.title}" is already ${plan.status}.`);
-      return;
+      return this.changed();
     }
-    const prot = planTouchesProtected(ws, plan);
-    if (prot.length) {
-      const ok = await vscode.window.showWarningMessage(
-        `This changes ${prot.join(", ")} — apply anyway?`,
-        { modal: true, detail: `${plan.title}\n\n${plan.reason}` },
-        "Apply",
-      );
-      if (ok !== "Apply") return this.render(id); // re-enable the buttons
+    const fingerprint = planFingerprint(plan);
+    if (seen && seen !== fingerprint) {
+      this.log(`Plan ${id} changed since it was shown; not applied.`);
+      void vscode.window.showWarningMessage(`"${plan.title}" changed since you saw it. Review it again before approving.`);
+      this.open(id);
+      return this.changed();
     }
     const client = this.store.api;
     this.busy.add(id);
-    this.render(id);
     try {
+      const prot = planTouchesProtected(ws, plan);
+      if (prot.length) {
+        const ok = await vscode.window.showWarningMessage(
+          `This changes ${prot.join(", ")} — apply anyway?`,
+          { modal: true, detail: `${plan.title}\n\n${plan.preview}` },
+          "Apply",
+        );
+        if (ok !== "Apply") return;
+      }
+      this.render(id);
       const result = await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Notification, title: `Flagsmith: applying "${plan.title}"…` },
-        () => applyPlan(ws, client, id, { confirmProtected: true }),
+        () => applyPlan(ws, client, id, { confirmProtected: true, fingerprint }),
       );
       const lines = (result.results ?? []).map((r) => `${r.ok ? "✓" : "✗"} ${r.message}`).join("  ·  ");
       this.log(`Plan ${id} ${result.status}: ${lines}${result.error ? ` (${result.error})` : ""}`);
@@ -89,7 +105,7 @@ export class PlanReview implements vscode.Disposable {
       await this.store.refresh({ quiet: true });
     } finally {
       this.busy.delete(id);
-      this.changed();
+      this.changed(); // also re-enables the buttons after a cancelled confirmation
     }
   }
 
@@ -116,8 +132,14 @@ export class PlanReview implements vscode.Disposable {
       panel.webview.html = page(panel.webview, "<p>This plan no longer exists.</p>");
       return;
     }
-    panel.title = `Review: ${plan.title.length > 40 ? `${plan.title.slice(0, 39)}…` : plan.title}`;
-    panel.webview.html = page(panel.webview, planBody(plan, planTouchesProtected(this.store.ws, plan), this.busy.has(id)));
+    try {
+      const title = String(plan.title);
+      panel.title = `Review: ${title.length > 40 ? `${title.slice(0, 39)}…` : title}`;
+      panel.webview.html = page(panel.webview, planBody(plan, planTouchesProtected(this.store.ws, plan), this.busy.has(id)));
+    } catch (err) {
+      this.log(`Plan ${id} could not be shown: ${(err as Error).message}`);
+      panel.webview.html = page(panel.webview, "<p>This plan file is malformed and cannot be shown or approved.</p>");
+    }
   }
 
   dispose(): void {
@@ -135,7 +157,8 @@ const STATUS_LABEL: Record<Plan["status"], string> = {
 };
 
 function planBody(plan: Plan, prot: string[], busy: boolean): string {
-  const status = busy ? "approved" : plan.status;
+  // The file is editable, so only known statuses reach the markup.
+  const status: Plan["status"] = busy ? "approved" : Object.hasOwn(STATUS_LABEL, plan.status) ? plan.status : "failed";
   const created = new Date(plan.createdAt);
   const decided = plan.decidedAt && plan.status !== "pending" ? ` · decided ${esc(ago(plan.decidedAt))}` : "";
   const results = plan.results?.length
@@ -143,13 +166,16 @@ function planBody(plan: Plan, prot: string[], busy: boolean): string {
         .map((r) => `<li class="${r.ok ? "ok" : "bad"}"><span class="mark">${r.ok ? "✓" : "✗"}</span>${esc(r.message)}</li>`)
         .join("")}</ul>`
     : "";
-  const actions = decidable(plan)
-    ? `<footer>
-  <button id="approve" class="primary"${busy ? " disabled" : ""}>${busy ? "Applying…" : prot.length ? "Approve & apply…" : "Approve & apply"}</button>
-  <button id="reject" class="secondary"${busy ? " disabled" : ""}>Reject</button>
+  const actions =
+    status === "pending"
+      ? `<footer>
+  <button id="approve" class="primary" data-fingerprint="${planFingerprint(plan)}">${prot.length ? "Approve & apply…" : "Approve & apply"}</button>
+  <button id="reject" class="secondary">Reject</button>
   <span class="hint">Nothing changes in Flagsmith until you approve.</span>
 </footer>`
-    : "";
+      : status === "approved"
+        ? `<footer><span class="hint">Being applied…</span></footer>`
+        : "";
   return `<header>
   <div class="eyebrow">Agent proposal · ${plan.actions.length} change${plan.actions.length === 1 ? "" : "s"}</div>
   <h1>${esc(plan.title)}</h1>
@@ -212,9 +238,10 @@ ${body}
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   for (const type of ["approve", "reject"]) {
-    document.getElementById(type)?.addEventListener("click", () => {
+    const button = document.querySelector("footer button#" + type);
+    button?.addEventListener("click", () => {
       document.querySelectorAll("button").forEach((b) => (b.disabled = true));
-      vscode.postMessage({ type });
+      vscode.postMessage({ type, fingerprint: button.dataset.fingerprint });
     });
   }
 </script>
