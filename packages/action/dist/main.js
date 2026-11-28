@@ -23948,10 +23948,10 @@ var require_identity = __commonJS({
     var NODE_TYPE = /* @__PURE__ */ Symbol.for("yaml.node.type");
     var isAlias = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === ALIAS;
     var isDocument = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === DOC;
-    var isMap = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === MAP;
+    var isMap2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === MAP;
     var isPair = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === PAIR;
     var isScalar = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SCALAR;
-    var isSeq = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SEQ;
+    var isSeq2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SEQ;
     function isCollection(node) {
       if (node && typeof node === "object")
         switch (node[NODE_TYPE]) {
@@ -23984,11 +23984,11 @@ var require_identity = __commonJS({
     exports2.isAlias = isAlias;
     exports2.isCollection = isCollection;
     exports2.isDocument = isDocument;
-    exports2.isMap = isMap;
+    exports2.isMap = isMap2;
     exports2.isNode = isNode;
     exports2.isPair = isPair;
     exports2.isScalar = isScalar;
-    exports2.isSeq = isSeq;
+    exports2.isSeq = isSeq2;
   }
 });
 
@@ -28096,9 +28096,9 @@ var require_resolve_flow_collection = __commonJS({
     var blockMsg = "Block collections are not allowed within flow collections";
     var isBlock = (token) => token && (token.type === "block-map" || token.type === "block-seq");
     function resolveFlowCollection({ composeNode, composeEmptyNode }, ctx, fc, onError, tag) {
-      const isMap = fc.start.source === "{";
-      const fcName = isMap ? "flow map" : "flow sequence";
-      const NodeClass = tag?.nodeClass ?? (isMap ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
+      const isMap2 = fc.start.source === "{";
+      const fcName = isMap2 ? "flow map" : "flow sequence";
+      const NodeClass = tag?.nodeClass ?? (isMap2 ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
       const coll = new NodeClass(ctx.schema);
       coll.flow = true;
       const atRoot = ctx.atRoot;
@@ -28134,7 +28134,7 @@ var require_resolve_flow_collection = __commonJS({
             offset = props.end;
             continue;
           }
-          if (!isMap && ctx.options.strict && utilContainsNewline.containsNewline(key))
+          if (!isMap2 && ctx.options.strict && utilContainsNewline.containsNewline(key))
             onError(
               key,
               // checked by containsNewline()
@@ -28174,7 +28174,7 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap && !sep && !props.found) {
+        if (!isMap2 && !sep && !props.found) {
           const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
@@ -28197,7 +28197,7 @@ var require_resolve_flow_collection = __commonJS({
             startOnNewline: false
           });
           if (valueProps.found) {
-            if (!isMap && !props.found && ctx.options.strict) {
+            if (!isMap2 && !props.found && ctx.options.strict) {
               if (sep)
                 for (const st of sep) {
                   if (st === valueProps.found)
@@ -28229,7 +28229,7 @@ var require_resolve_flow_collection = __commonJS({
           const pair = new Pair.Pair(keyNode, valueNode);
           if (ctx.options.keepSourceTokens)
             pair.srcToken = collItem;
-          if (isMap) {
+          if (isMap2) {
             const map = coll;
             if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
               onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
@@ -28245,7 +28245,7 @@ var require_resolve_flow_collection = __commonJS({
           offset = valueNode ? valueNode.range[2] : valueProps.end;
         }
       }
-      const expectedEnd = isMap ? "}" : "]";
+      const expectedEnd = isMap2 ? "}" : "]";
       const [ce, ...ee] = fc.end;
       let cePos = offset;
       if (ce?.source === expectedEnd)
@@ -31146,7 +31146,7 @@ var require_public_api = __commonJS({
         return docs;
       return Object.assign([], { empty: true }, composer$1.streamInfo());
     }
-    function parseDocument(source, options = {}) {
+    function parseDocument2(source, options = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
       const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options);
@@ -31172,7 +31172,7 @@ var require_public_api = __commonJS({
       } else if (options === void 0 && reviver && typeof reviver === "object") {
         options = reviver;
       }
-      const doc = parseDocument(src, options);
+      const doc = parseDocument2(src, options);
       if (!doc)
         return null;
       doc.warnings.forEach((warning4) => log.warn(doc.options.logLevel, warning4));
@@ -31208,7 +31208,7 @@ var require_public_api = __commonJS({
     }
     exports2.parse = parse2;
     exports2.parseAllDocuments = parseAllDocuments;
-    exports2.parseDocument = parseDocument;
+    exports2.parseDocument = parseDocument2;
     exports2.stringify = stringify;
   }
 });
@@ -37016,7 +37016,7 @@ var require_out4 = __commonJS({
 });
 
 // src/main.ts
-var import_node_path10 = require("path");
+var import_node_path12 = require("path");
 var core6 = __toESM(require_core());
 var github5 = __toESM(require_github());
 
@@ -41283,7 +41283,28 @@ var DevkitConfigSchema = external_exports.object({
   expiry: external_exports.object({ warnDays: external_exports.number().int().nonnegative().default(7) }).default({}),
   ownership: external_exports.object({ required: external_exports.boolean().default(false) }).default({}),
   cache: external_exports.object({ ttlSeconds: external_exports.number().int().nonnegative().default(30) }).default({}),
-  watch: external_exports.object({ intervalSeconds: external_exports.number().int().positive().default(15) }).default({}),
+  testgen: external_exports.object({
+    outDir: external_exports.string().default("src/__flags__"),
+    framework: external_exports.enum(["vitest", "jest"]).default("vitest"),
+    /** Module that exports mockFlags (the DevKit SDK, or your own wrapper). */
+    sdkImport: external_exports.string().default("@flagsmith-devkit/sdk")
+  }).default({}),
+  watch: external_exports.object({
+    intervalSeconds: external_exports.number().int().positive().default(15),
+    /** Metric rules for `devkit suggest` and `devkit watch --rule <flag>`. */
+    rules: external_exports.array(
+      external_exports.object({
+        flag: external_exports.string(),
+        env: external_exports.string(),
+        url: external_exports.string().url(),
+        /** JSON field (dot path) holding the value; ignored if the endpoint returns a bare number. */
+        metric: external_exports.string().default("value"),
+        offAbove: external_exports.number().optional(),
+        onBelow: external_exports.number().optional(),
+        samples: external_exports.number().int().positive().default(3)
+      })
+    ).default([])
+  }).default({}),
   /** Applying an agent plan that touches one of these needs an extra confirmation. */
   protectedEnvironments: external_exports.array(external_exports.string()).default(["production"]),
   /** Team flag conventions, checked by the agent's hygiene report. */
@@ -41441,6 +41462,7 @@ function toConstName(key) {
 // ../core/src/scanner/scan.ts
 var import_promises = require("fs/promises");
 var import_fast_glob = __toESM(require_out4(), 1);
+var GENERATED_TESTS = "**/*.flags.test.*";
 var COMPONENT_DECL = /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+([A-Z][A-Za-z0-9_]*)|class\s+([A-Z][A-Za-z0-9_]*)|(?:const|let)\s+([A-Z][A-Za-z0-9_]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:memo|forwardRef|async|\(|function|[a-z_]\w*\s*=>))/;
 function enclosingComponent(lines, lineIdx) {
   for (let i = lineIdx; i >= 0 && i >= lineIdx - 300; i--) {
@@ -41495,7 +41517,7 @@ function scanText(text, file, opts = {}) {
   return refs.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 async function scanWorkspace(root, config, knownKeys) {
-  const files = await (0, import_fast_glob.default)(config.scan.include, { cwd: root, ignore: config.scan.exclude, dot: false });
+  const files = await (0, import_fast_glob.default)(config.scan.include, { cwd: root, ignore: [...config.scan.exclude, GENERATED_TESTS], dot: false });
   const opts = { functions: config.scan.functions, constName: config.codegen.constName, knownKeys };
   const results = await Promise.all(
     files.map(async (file) => scanText(await (0, import_promises.readFile)(`${root}/${file}`, "utf8"), file, opts))
@@ -41562,7 +41584,7 @@ function mergeAnnotations(annotations) {
   return map;
 }
 async function scanAnnotations(root, config, refs) {
-  const files = await (0, import_fast_glob2.default)(config.scan.include, { cwd: root, ignore: config.scan.exclude });
+  const files = await (0, import_fast_glob2.default)(config.scan.include, { cwd: root, ignore: [...config.scan.exclude, GENERATED_TESTS] });
   const refsByFile = /* @__PURE__ */ new Map();
   for (const r of refs) refsByFile.set(r.file, [...refsByFile.get(r.file) ?? [], r]);
   const results = await Promise.all(
@@ -42453,6 +42475,16 @@ async function removeFlagWithModel(llm, file, flag, keep) {
   return reply2.content;
 }
 
+// ../core/src/codegen/tests.ts
+var import_node_crypto3 = require("crypto");
+var import_node_fs7 = require("fs");
+var import_node_path8 = require("path");
+
+// ../core/src/experiments/create.ts
+var import_node_fs8 = require("fs");
+var import_node_path9 = require("path");
+var import_yaml2 = __toESM(require_dist(), 1);
+
 // src/comment.ts
 var MARKER = "<!-- flagsmith-devkit-report -->";
 var ICON = { error: "\u{1F534}", warning: "\u{1F7E1}", info: "\u{1F535}" };
@@ -42560,7 +42592,7 @@ var core2 = __toESM(require_core());
 var github2 = __toESM(require_github());
 
 // src/gh.ts
-var import_node_path8 = require("path");
+var import_node_path10 = require("path");
 var core = __toESM(require_core());
 var github = __toESM(require_github());
 function loadActionWorkspace() {
@@ -42571,10 +42603,10 @@ function loadActionWorkspace() {
     core.setSecret(adminKey);
     process.env.FLAGSMITH_ADMIN_KEY = adminKey;
   }
-  return loadWorkspace((0, import_node_path8.resolve)(core.getInput("working-directory") || "."));
+  return loadWorkspace((0, import_node_path10.resolve)(core.getInput("working-directory") || "."));
 }
 function workspaceDir(ws) {
-  return (0, import_node_path8.relative)(process.env.GITHUB_WORKSPACE ?? process.cwd(), ws.root).replace(/\\/g, "/");
+  return (0, import_node_path10.relative)(process.env.GITHUB_WORKSPACE ?? process.cwd(), ws.root).replace(/\\/g, "/");
 }
 function octokit() {
   const token = core.getInput("github-token");
@@ -42946,8 +42978,8 @@ function llmFromInputs() {
 }
 
 // src/stale-cleanup.ts
-var import_node_fs7 = require("fs");
-var import_node_path9 = require("path");
+var import_node_fs9 = require("fs");
+var import_node_path11 = require("path");
 var core5 = __toESM(require_core());
 var github4 = __toESM(require_github());
 var STALE_ISSUE_TITLE = "Stale feature flags";
@@ -42996,7 +43028,7 @@ async function runStaleCleanup(ws, gh, llm, dir) {
     const changes = [];
     let ok = true;
     for (const file of files) {
-      const content = (0, import_node_fs7.readFileSync)((0, import_node_path9.join)(ws.root, file), "utf8");
+      const content = (0, import_node_fs9.readFileSync)((0, import_node_path11.join)(ws.root, file), "utf8");
       const next = await removeFlagWithModel(llm, { path: file, content }, flag, keep);
       if (!next) {
         failed.push(`${flag} (${file}: ${llm.lastError ?? "no usable reply"})`);
@@ -43144,7 +43176,7 @@ async function runCheck(ws, llm) {
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
   for (const f of report.findings) {
     const r = f.refs?.[0];
-    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path10.relative)(repoRoot, (0, import_node_path10.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
+    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path12.relative)(repoRoot, (0, import_node_path12.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
     if (f.severity === "error") core6.error(f.message, props);
     else if (f.severity === "warning") core6.warning(f.message, props);
     else core6.notice(f.message, props);

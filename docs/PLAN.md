@@ -145,6 +145,7 @@ devkit-flagsmith/
 - [x] 6. **VS Code** (Nov 28): diagnostics + quick-fix (5), hover/toggle (4), CodeLens (9), env switcher (10), local-override status bar, overlap webview, search palette (12).
 - [ ] 7. **Ship** (README done; demo video and submission still to do)
 - [x] 8. **Last-priority items (Nov 28)**: expiry & ownership (11); experiments sync, JSON schemas and running-experiment guard (1b); component/route collisions, layers and combination preview (14, 14b, 14c); rollout % and last change in CodeLens (9); study checks (see RESEARCH.md); `watch` tested; one-command `pnpm bootstrap`; clean-clone install verified. Out of scope by decision: the "Should this be a flag?" agent (13). (Nov 29): README, demo-app polish, video. Stretch only if time remains: expiry (11), bundle helper (1b), watch (N3), agent (13).
+- [x] 9. **Extra features (Nov 28)**: test generation (`devkit testgen`, VS Code command), threshold suggestions (`watch --mode suggest`, `devkit suggest`, `watch.rules`), create-experiment flow (`devkit experiments create`, VS Code button). Layers were already done in step 8.
 
 ## Verification
 - `pnpm install && pnpm -r build && pnpm -r test` passes.

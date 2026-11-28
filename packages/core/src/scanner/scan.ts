@@ -3,6 +3,9 @@ import fg from "fast-glob";
 import type { DevkitConfig } from "../config/schema.js";
 import { ARRAY_CALL, aliasPattern, callPattern, STRING_LITERAL, toConstName } from "./patterns.js";
 
+/** Tests written by `devkit testgen` quote flag calls in comments; never count them as code paths. */
+export const GENERATED_TESTS = "**/*.flags.test.*";
+
 export interface FlagRef {
   key: string;
   /** Workspace-relative path with forward slashes. */
@@ -95,7 +98,7 @@ export function scanText(text: string, file: string, opts: ScanOptions = {}): Fl
 
 /** Scan every matching file under `root`. */
 export async function scanWorkspace(root: string, config: DevkitConfig, knownKeys?: Iterable<string>): Promise<FlagRef[]> {
-  const files = await fg(config.scan.include, { cwd: root, ignore: config.scan.exclude, dot: false });
+  const files = await fg(config.scan.include, { cwd: root, ignore: [...config.scan.exclude, GENERATED_TESTS], dot: false });
   const opts: ScanOptions = { functions: config.scan.functions, constName: config.codegen.constName, knownKeys };
   const results = await Promise.all(
     files.map(async (file) => scanText(await readFile(`${root}/${file}`, "utf8"), file, opts)),

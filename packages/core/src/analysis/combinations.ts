@@ -18,7 +18,54 @@ export interface ComboPreview {
   notes: string[];
 }
 
-const MAX_FLAGS = 6;
+export const MAX_FLAGS = 6;
+
+export interface ComboConstraints {
+  /** child -> parents it requires (flags.deps.yaml). */
+  dependencies?: Record<string, string[]>;
+  /** Mutually exclusive groups: each inner array is one experiment's flags; at most one experiment per layer is on. */
+  exclusive?: string[][][];
+}
+
+export interface Combo {
+  /** flag -> on/off */
+  values: Record<string, boolean>;
+  /** Set when users can never be in this combination, with the reason. */
+  impossible?: string;
+}
+
+/**
+ * Every on/off combination of `flags` (capped at MAX_FLAGS → 64 combos), all-on first.
+ * Combinations ruled out by dependencies or layers are kept but marked `impossible`.
+ */
+export function enumerateCombos(flags: string[], constraints: ComboConstraints = {}): Combo[] {
+  const list = [...new Set(flags)].slice(0, MAX_FLAGS);
+  const combos: Combo[] = [];
+  for (let mask = (1 << list.length) - 1; mask >= 0; mask--) {
+    const values: Record<string, boolean> = {};
+    list.forEach((f, i) => (values[f] = (mask & (1 << (list.length - 1 - i))) !== 0));
+    let impossible: string | undefined;
+    for (const [child, parents] of Object.entries(constraints.dependencies ?? {})) {
+      if (!values[child]) continue;
+      const off = parents.find((p) => p in values && !values[p]);
+      if (off) {
+        impossible = `${child} requires ${off} (flags.deps.yaml)`;
+        break;
+      }
+    }
+    if (!impossible) {
+      for (const layer of constraints.exclusive ?? []) {
+        const active = layer.filter((expFlags) => expFlags.some((f) => values[f]));
+        if (active.length > 1) {
+          impossible = "experiments in the same layer never run together";
+          break;
+        }
+      }
+    }
+    combos.push(impossible ? { values, impossible } : { values });
+  }
+  return combos;
+}
 
 type Dist = Map<string, number>; // key: sorted on-flags joined by "," -> probability
 

@@ -112,6 +112,18 @@
         "title": "Check GitHub feature requests",
         "category": "Flagsmith",
         "icon": "$(github)"
+      },
+      {
+        "command": "flagsmithDevkit.generateTests",
+        "title": "Generate flag tests",
+        "category": "Flagsmith",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "flagsmithDevkit.createExperiment",
+        "title": "Create experiment",
+        "category": "Flagsmith",
+        "icon": "$(rocket)"
       }
     ],
     "views": {
@@ -130,6 +142,11 @@
     },
     "menus": {
       "view/title": [
+        {
+          "command": "flagsmithDevkit.createExperiment",
+          "when": "view == flagsmithDevkit.flags",
+          "group": "navigation@0"
+        },
         {
           "command": "flagsmithDevkit.refresh",
           "when": "view == flagsmithDevkit.flags",

@@ -71,7 +71,9 @@ Dashboard login for the local instance: see [`infra/flagsmith/seed/seed-data.ts`
 | 14 | **Experiment collision guard**: shared files, components and routes; mutually exclusive `layer`s; combination preview of what users actually see | `collisions [--combos]` | webview | ✓ |
 | N1 | **Flag health dashboard** | `health` | tree colours | |
 | N2 | **Local overrides** (`.flagsmith-local.json`, gitignored) + SDK wrapper | `local set/unset` | status bar, hover | |
-| N3 | **Kill switch**: disable a flag when a metric breaches a threshold | `watch` | | |
+| N3 | **Kill switch & suggestions**: auto-disable on a sustained metric breach, or just suggest turning flags off / back on (hysteresis, current-state aware) | `watch [--mode suggest] [--once]`, `suggest` | | `watch --once` |
+| T | **Test generation**: a test file per flag / experiment covering every on/off combination users can get (impossible ones skipped via deps & layers), a todo per code path | `testgen [--check]` | command, hover link | `testgen --check` |
+| X | **Create experiment**: guided flow with collision preview and layer suggestion; writes YAML (comments kept), creates flags + tags, regenerates types | `experiments create` | view button, hover link | |
 
 ### CLI reference
 
@@ -84,9 +86,12 @@ devkit refs [key]                  code references
 devkit codegen [--check]           write typed constants
 devkit collisions [--combos]       experiment overlap matrix + flag combinations per env
 devkit experiments [sync]          experiment bundles; sync tags + missing flags to Flagsmith
+devkit experiments create [name]   new experiment (prompts; --flags --owner --layer --yes)
+devkit testgen [key] [-x exp]      tests for every flag combination (--check for CI, --force)
 devkit local set <key> <value>     force a value locally   (also: unset [key], list)
 devkit list | create <key> | toggle <key> -e <env> [--on|--off] [--yes] | delete <key>
-devkit watch --flag k --env prod --url <metric-url> --threshold 5
+devkit watch --flag k --env prod --url <metric-url> --off-above 5 [--on-below 1] [--mode suggest] [--once]
+devkit suggest                     one pass over watch.rules: turn ON / turn OFF / keep (never changes Flagsmith)
 devkit plan list|show|approve|reject   review agent proposals (approve [--yes-production])
 devkit review [--base main]        risk review of local changes (--fail-on, --no-model)
 devkit propose-feature <issue#>    flag + rollout + skeleton for a feature request (--file, --apply)
