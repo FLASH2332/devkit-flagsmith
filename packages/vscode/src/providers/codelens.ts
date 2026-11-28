@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { rolloutSuffix } from "@flagsmith-devkit/core";
 import { ago, type FlagStore } from "../state.js";
 
 /** Feature 9: a line above each flag check with its rollout state in every environment. */
@@ -30,8 +31,7 @@ export function registerCodeLens(store: FlagStore): vscode.Disposable {
           .map((env) => {
             const s = flag.states[env];
             const mark = !s ? "–" : s.enabled ? "✓" : "✗";
-            const segs = s?.segmentOverrides ? ` +${s.segmentOverrides} seg` : "";
-            return `${env === store.env ? `[${env}]` : env} ${mark}${segs}`;
+            return `${env === store.env ? `[${env}]` : env} ${mark}${s ? rolloutSuffix(s).replace(" · ", " ") : ""}`;
           })
           .join("  ");
         const updated = Object.values(flag.states)
@@ -40,9 +40,15 @@ export function registerCodeLens(store: FlagStore): vscode.Disposable {
           .sort()
           .at(-1);
         const current = flag.states[store.env];
+        const rollout = current?.rolloutPercent;
+        const who = flag.lastChange?.by
+          ? ` by ${flag.lastChange.by}`
+          : flag.owners.length
+            ? ` · owner ${flag.owners[0]}`
+            : "";
         lenses.push(
           new vscode.CodeLens(range, {
-            title: `$(flag) ${flag.name}  ${envs}  · changed ${ago(updated)}`,
+            title: `$(flag) ${flag.name}  ${envs}  · rollout ${rollout === null || rollout === undefined ? "targeted" : `${rollout}%`} in ${store.env}  · changed ${ago(flag.lastChange?.at ?? updated)}${who}`,
             tooltip: `Click to turn ${current?.enabled ? "off" : "on"} in ${store.env}`,
             command: "flagsmithDevkit.toggleFlag",
             arguments: [flag.name, store.env],

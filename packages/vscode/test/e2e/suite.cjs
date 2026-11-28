@@ -52,7 +52,7 @@ exports.run = async function run() {
   // 4. CodeLens.
   const lenses = await vscode.commands.executeCommand("vscode.executeCodeLensProvider", app, 50);
   const lensTitles = lenses.map((l) => l.command && l.command.title).filter(Boolean);
-  assert.ok(lensTitles.some((t) => t.includes("dark_mode")), "codelens");
+  assert.ok(lensTitles.some((t) => t.includes("dark_mode") && t.includes("rollout 100%")), "codelens with rollout");
   results.push(`codelens: ${lensTitles.join(" | ")}`);
 
   // 5. Completion inside a flag call.

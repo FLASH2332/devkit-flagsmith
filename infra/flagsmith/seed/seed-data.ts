@@ -34,3 +34,8 @@ export const FLAGS: SeedFlag[] = [
   { name: "beta_dashboard", description: "Beta dashboard shell", enabledIn: ["development", "staging"], ageDays: 40 },
   { name: "beta_dashboard_charts", description: "Charts inside the beta dashboard", enabledIn: ["development", "production"], ageDays: 35 },
 ];
+
+/** Percentage rollouts created as PERCENTAGE_SPLIT segment overrides. */
+export const ROLLOUTS: { flag: string; environment: EnvName; percent: number }[] = [
+  { flag: "new_checkout", environment: "production", percent: 25 },
+];

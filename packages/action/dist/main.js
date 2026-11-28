@@ -28537,7 +28537,7 @@ var require_resolve_flow_scalar = __commonJS({
       switch (type) {
         case "scalar":
           _type = Scalar.Scalar.PLAIN;
-          value = plainValue(source, _onError);
+          value = plainValue2(source, _onError);
           break;
         case "single-quoted-scalar":
           _type = Scalar.Scalar.QUOTE_SINGLE;
@@ -28566,7 +28566,7 @@ var require_resolve_flow_scalar = __commonJS({
         range: [offset, valueEnd, re.offset]
       };
     }
-    function plainValue(source, onError) {
+    function plainValue2(source, onError) {
       let badChar = "";
       switch (source[0]) {
         /* istanbul ignore next should not happen */
@@ -37079,8 +37079,68 @@ async function listEnvironments(client, projectId) {
   const envs = await client.list(`/environments/?project=${projectId}`);
   return envs.map((e) => ({ id: e.id, name: e.name, apiKey: e.api_key }));
 }
-async function listFeatureStates(client, envKey) {
-  return client.list(`/environments/${envKey}/featurestates/?page_size=100`);
+async function listFeatureStates(client, envId) {
+  const states = await client.list(`/features/featurestates/?environment=${envId}&page_size=100`);
+  return states.map((s) => ({
+    ...s,
+    identity: s.identity ?? null,
+    feature_segment: s.feature_segment ?? null,
+    feature_state_value: plainValue(s.feature_state_value)
+  }));
+}
+function plainValue(v) {
+  if (v === null || typeof v !== "object") return v ?? null;
+  const o = v;
+  return o.string_value ?? o.integer_value ?? o.boolean_value ?? null;
+}
+
+// ../core/src/api/audit.ts
+var FEATURE_LOG = /feature:\s*([A-Za-z0-9_.\-]+)/i;
+async function fetchLastChanges(client, projectId) {
+  const changes = /* @__PURE__ */ new Map();
+  let logs;
+  try {
+    const page = await client.request("GET", `/projects/${projectId}/audit/?page_size=200`);
+    logs = Array.isArray(page) ? page : page.results;
+  } catch {
+    return changes;
+  }
+  for (const log of logs) {
+    const key = FEATURE_LOG.exec(log.log)?.[1];
+    if (!key || changes.has(key)) continue;
+    const by = log.author?.email ?? (typeof log.master_api_key === "string" ? log.master_api_key : log.master_api_key?.name) ?? null;
+    const environment = typeof log.environment === "object" && log.environment ? log.environment.name ?? null : null;
+    changes.set(key, { by, at: log.created_date, environment });
+  }
+  return changes;
+}
+
+// ../core/src/api/rollout.ts
+function segmentPercent(segment) {
+  if (!segment) return null;
+  let percent = null;
+  let other = false;
+  const walk = (rule) => {
+    for (const c of rule.conditions ?? []) {
+      if (c.operator === "PERCENTAGE_SPLIT" && c.value !== null && !Number.isNaN(Number(c.value))) {
+        percent = percent === null ? Number(c.value) : Math.min(percent, Number(c.value));
+      } else {
+        other = true;
+      }
+    }
+    for (const r of rule.rules ?? []) walk(r);
+  };
+  segment.rules.forEach(walk);
+  return other ? null : percent;
+}
+function computeRollout(baseEnabled, overrides) {
+  let widest = 0;
+  for (const o of overrides) {
+    if (o.enabled === baseEnabled) continue;
+    if (o.percent === null) return null;
+    widest = Math.max(widest, o.percent);
+  }
+  return baseEnabled ? 100 - widest : widest;
 }
 
 // ../core/src/api/flags.ts
@@ -37090,31 +37150,50 @@ async function listFeatures(client, projectId) {
 async function fetchSnapshot(client, projectId, envFilter) {
   const [allEnvs, features] = await Promise.all([listEnvironments(client, projectId), listFeatures(client, projectId)]);
   const environments = envFilter?.length ? allEnvs.filter((e) => envFilter.includes(e.name)) : allEnvs;
-  const statesByEnv = await Promise.all(environments.map((e) => listFeatureStates(client, e.apiKey)));
-  const flags = features.map((f) => {
-    const states = {};
-    environments.forEach((env, i) => {
-      const forFeature = (statesByEnv[i] ?? []).filter((s) => s.feature === f.id && s.identity === null);
-      const base = forFeature.find((s) => s.feature_segment === null);
-      if (!base) return;
-      states[env.name] = {
-        featureStateId: base.id,
-        enabled: base.enabled,
-        value: base.feature_state_value,
-        updatedAt: base.updated_at ?? null,
-        segmentOverrides: forFeature.length - 1
+  const [statesByEnv, changes] = await Promise.all([
+    Promise.all(environments.map((e) => listFeatureStates(client, e.id))),
+    fetchLastChanges(client, projectId)
+  ]);
+  const hasOverrides = statesByEnv.some((list) => list.some((s) => s.feature_segment !== null && s.identity === null));
+  const segments = hasOverrides ? new Map((await client.list(`/projects/${projectId}/segments/?page_size=100`)).map((s) => [s.id, s])) : /* @__PURE__ */ new Map();
+  const flags = await Promise.all(
+    features.map(async (f) => {
+      const states = {};
+      await Promise.all(
+        environments.map(async (env, i) => {
+          const forFeature = (statesByEnv[i] ?? []).filter((s) => s.feature === f.id && s.identity === null);
+          const base = forFeature.find((s) => s.feature_segment === null);
+          if (!base) return;
+          const overrides = forFeature.filter((s) => s.feature_segment !== null);
+          const featureSegments = overrides.length ? await client.list(`/features/feature-segments/?environment=${env.id}&feature=${f.id}`) : [];
+          const bySegmentId = new Map(featureSegments.map((fs) => [fs.id, fs]));
+          const ordered = overrides.map((s) => ({ state: s, fs: bySegmentId.get(s.feature_segment) })).sort((a, b) => (a.fs?.priority ?? 0) - (b.fs?.priority ?? 0));
+          states[env.name] = {
+            featureStateId: base.id,
+            enabled: base.enabled,
+            value: base.feature_state_value,
+            updatedAt: [base, ...overrides].map((s) => s.updated_at ?? "").sort().at(-1) || null,
+            segmentOverrides: overrides.length,
+            rolloutPercent: computeRollout(
+              base.enabled,
+              ordered.map(({ state, fs }) => ({ enabled: state.enabled, percent: segmentPercent(fs && segments.get(fs.segment)) }))
+            ),
+            segments: ordered.map(({ fs }) => fs?.segment_name ?? segments.get(fs?.segment ?? -1)?.name ?? "segment")
+          };
+        })
+      );
+      return {
+        id: f.id,
+        name: f.name,
+        description: f.description ?? "",
+        createdDate: f.created_date,
+        owners: f.owners.map((o) => o.email),
+        archived: f.is_archived,
+        states,
+        lastChange: changes.get(f.name)
       };
-    });
-    return {
-      id: f.id,
-      name: f.name,
-      description: f.description ?? "",
-      createdDate: f.created_date,
-      owners: f.owners.map((o) => o.email),
-      archived: f.is_archived,
-      states
-    };
-  });
+    })
+  );
   return { fetchedAt: (/* @__PURE__ */ new Date()).toISOString(), projectId, environments, flags };
 }
 
