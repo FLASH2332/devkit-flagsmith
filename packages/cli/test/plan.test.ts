@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DevkitConfigSchema, plansDir, type FlagsmithClient, type Plan, type Workspace } from "@flagsmith-devkit/core";
-import { approvePlan, planListTable } from "../src/commands/plan.js";
-import { parseIssueFile, safeSkeletonPath, splitSkeleton } from "../src/commands/propose-feature.js";
+import { DevkitConfigSchema, FlagsmithClient, plansDir, type Plan, type Workspace } from "@flagsmith-devkit/core";
+import { approvalReport, approvePlan, planListTable, rejectPlan } from "../src/commands/plan.js";
+import { parseIssueFile, resolveWritable, safeSkeletonPath, splitSkeleton } from "../src/commands/propose-feature.js";
 import { exitCodeFor, severityOfScore } from "../src/commands/review.js";
 
 let root: string;
@@ -51,6 +51,70 @@ describe("plan approve", () => {
   });
 });
 
+/** Fake Admin API: three environments, one flag `dark_mode`; failPath makes matching writes 404. */
+function fakeClient(failPath?: RegExp) {
+  const calls: string[] = [];
+  const envs = [
+    { id: 1, name: "development", api_key: "d", project: 1 },
+    { id: 3, name: "production", api_key: "p", project: 1 },
+  ];
+  const features = [{ id: 2, name: "dark_mode", type: "STANDARD", description: "", created_date: "2026-01-01T00:00:00Z",
+    initial_value: null, default_enabled: false, is_archived: false, tags: [], owners: [] }];
+  const states = envs.map((e) => ({ id: 200 + e.id, feature: 2, environment: e.id, enabled: true,
+    feature_state_value: null, identity: null, feature_segment: null }));
+  const fetchImpl = (async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const path = String(url).replace("http://flagsmith.test/api/v1", "");
+    if (method !== "GET") calls.push(`${method} ${path}`);
+    if (failPath?.test(path) && method !== "GET") return new Response("nope", { status: 404 });
+    let body: unknown = [];
+    if (path.startsWith("/environments/?")) body = envs;
+    else if (path.startsWith("/projects/1/features/?")) body = features;
+    else if (path.startsWith("/features/featurestates/?environment=")) {
+      const env = Number(/environment=(\d+)/.exec(path)![1]);
+      body = states.filter((s) => s.environment === env);
+    } else if (method !== "GET") body = {};
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as typeof fetch;
+  return { client: new FlagsmithClient({ apiUrl: "http://flagsmith.test/api/v1", adminKey: "k", fetchImpl }), calls };
+}
+
+describe("plan approve (confirmed)", () => {
+  const off = plan({ actions: [{ type: "toggle", flag: "dark_mode", environment: "production", enabled: false }] });
+
+  it("applies a protected plan with --yes-production", async () => {
+    save(off);
+    const { client, calls } = fakeClient();
+    const out = await approvePlan(ws, client, off.id, { yesProduction: true });
+    expect(out.kind === "done" && out.plan.status).toBe("applied");
+    expect(calls).toEqual(["PATCH /environments/p/featurestates/203/"]);
+    expect(approvalReport((out as { plan: Plan }).plan).exitCode).toBe(0);
+  });
+
+  it("a failed plan reports the failing action and exits 1", async () => {
+    save(off);
+    const { client } = fakeClient(/featurestates/);
+    const out = await approvePlan(ws, client, off.id, { yesProduction: true });
+    const report = approvalReport((out as { plan: Plan }).plan);
+    expect(report.exitCode).toBe(1);
+    expect(report.lines.join(" ")).toContain("✗");
+  });
+});
+
+describe("plan reject", () => {
+  it("rejects a pending plan with a reason", () => {
+    save(plan());
+    const r = rejectPlan(ws, plan().id, "not now");
+    expect(r.status).toBe("rejected");
+    expect(r.error).toContain("not now");
+  });
+
+  it("refuses a plan that is not pending", () => {
+    save(plan({ status: "applied" }));
+    expect(() => rejectPlan(ws, plan().id)).toThrow(/only pending/);
+  });
+});
+
 describe("plan list", () => {
   it("shows id, status, title and source", () => {
     const out = planListTable([plan()]);
@@ -79,7 +143,7 @@ describe("propose-feature helpers", () => {
   it("accepts relative in-repo paths and rejects unsafe ones", () => {
     expect(safeSkeletonPath("src/a/b.ts")).toBe("src/a/b.ts");
     expect(safeSkeletonPath("./src\\b.ts")).toBe("src/b.ts");
-    for (const bad of ["/etc/passwd", "C:\\x.ts", "../x.ts", "a/../../x.ts", ".github/workflows/x.yml", "./.github/x.yml", ""]) {
+    for (const bad of ["/etc/passwd", "C:\\x.ts", "../x.ts", "a/../../x.ts", ".github/workflows/x.yml", "./.github/x.yml", ".GitHub/workflows/x.yml", ".git/hooks/pre-commit", "./.git/config", "sub/.git/config", ".GIT\\config", ""]) {
       expect(safeSkeletonPath(bad), bad).toBeUndefined();
     }
   });
@@ -95,5 +159,20 @@ describe("propose-feature helpers", () => {
 
   it("parses a request file: first line is the title", () => {
     expect(parseIssueFile("# Dark mode\n\nUsers want it.\n")).toEqual({ title: "Dark mode", body: "Users want it." });
+  });
+
+  it("skips existing files and symlinked directories", () => {
+    mkdirSync(join(root, "src"));
+    writeFileSync(join(root, "src", "have.ts"), "x");
+    expect(resolveWritable(root, "src/have.ts")).toEqual({ skip: "exists" });
+    expect(resolveWritable(root, "src/new/deep.ts")).toEqual({ target: join(root, "src/new/deep.ts") });
+
+    const outside = mkdtempSync(join(tmpdir(), "devkit-outside-"));
+    try {
+      symlinkSync(outside, join(root, "link"), "junction");
+      expect(resolveWritable(root, "link/evil.ts")).toEqual({ skip: "symlink" });
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });

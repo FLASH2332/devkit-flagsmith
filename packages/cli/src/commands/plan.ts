@@ -56,10 +56,26 @@ export async function approvePlan(
   id: string,
   opts: { yesProduction?: boolean },
 ): Promise<ApproveOutcome> {
-  const plan = getPlan(ws, id) ?? fail(`No plan ${id}.`);
+  const plan = getPlan(ws, id);
+  if (!plan) throw new Error(`No plan ${id}.`);
   const protectedEnvs = planTouchesProtected(ws, plan);
   if (protectedEnvs.length && !opts.yesProduction) return { kind: "blocked", protectedEnvs };
   return { kind: "done", plan: await applyPlan(ws, client, id, { confirmProtected: !!opts.yesProduction }) };
+}
+
+/** Lines to print after approving, and the process exit code (1 when the plan failed). */
+export function approvalReport(plan: Plan): { lines: string[]; exitCode: number } {
+  const lines = (plan.results ?? []).map(formatResult);
+  lines.push(plan.status === "applied" ? pc.green(`Plan ${plan.id} applied.`) : pc.red(plan.error ?? `Plan ${plan.id} ${plan.status}.`));
+  return { lines, exitCode: plan.status === "failed" ? 1 : 0 };
+}
+
+/** Reject a pending plan; throws for unknown or already decided plans. */
+export function rejectPlan(ws: Workspace, id: string, reason?: string): Plan {
+  const plan = getPlan(ws, id);
+  if (!plan) throw new Error(`No plan ${id}.`);
+  if (plan.status !== "pending") throw new Error(`Plan ${id} is ${plan.status}; only pending plans can be rejected.`);
+  return setPlanStatus(ws, id, "rejected", reason ? { error: `Rejected: ${reason}` } : {});
 }
 
 /** The agent-proposed change queue: list, inspect, approve (apply) or reject. Approving is the human step. */
@@ -101,12 +117,10 @@ export function registerPlan(program: Command, ctx: () => Context) {
         process.exit(1);
       }
       const applied = out.plan;
+      const report = approvalReport(applied);
       if (json()) printJson(applied);
-      else {
-        for (const r of applied.results ?? []) console.log(formatResult(r));
-        console.log(applied.status === "applied" ? pc.green(`Plan ${id} applied.`) : pc.red(applied.error ?? `Plan ${id} ${applied.status}.`));
-      }
-      if (applied.status === "failed") process.exit(1);
+      else report.lines.forEach((l) => console.log(l));
+      if (report.exitCode) process.exit(report.exitCode);
     });
 
   plan
@@ -114,10 +128,7 @@ export function registerPlan(program: Command, ctx: () => Context) {
     .description("Reject a pending plan")
     .option("--reason <text>", "why it was rejected")
     .action((id: string, opts: { reason?: string }) => {
-      const c = ctx();
-      const p = getPlan(c.ws, id) ?? fail(`No plan ${id}.`);
-      if (p.status !== "pending") fail(`Plan ${id} is ${p.status}; only pending plans can be rejected.`);
-      const rejected = setPlanStatus(c.ws, id, "rejected", opts.reason ? { error: `Rejected: ${opts.reason}` } : {});
+      const rejected = rejectPlan(ctx().ws, id, opts.reason);
       if (json()) return printJson(rejected);
       console.log(`Plan ${id} rejected.`);
     });
