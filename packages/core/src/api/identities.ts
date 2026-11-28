@@ -20,10 +20,17 @@ export async function identityTraits(
   envKey: string,
   identityId: number,
 ): Promise<Record<string, string | number | boolean>> {
-  const traits = await client.list<{ trait_key: string; trait_value: string | number | boolean }>(
-    `/environments/${envKey}/identities/${identityId}/traits/`,
+  // The admin API returns the value in the field matching its type (`value_type`).
+  const traits = await client.list<{
+    trait_key: string;
+    string_value?: string | null;
+    integer_value?: number | null;
+    boolean_value?: boolean | null;
+    float_value?: number | null;
+  }>(`/environments/${envKey}/identities/${identityId}/traits/`);
+  return Object.fromEntries(
+    traits.map((t) => [t.trait_key, t.string_value ?? t.integer_value ?? t.boolean_value ?? t.float_value ?? ""]),
   );
-  return Object.fromEntries(traits.map((t) => [t.trait_key, t.trait_value]));
 }
 
 /** Identity overrides (feature states set for this identity only). */

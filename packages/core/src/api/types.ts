@@ -23,6 +23,7 @@ export interface ApiEnvironment {
   name: string;
   api_key: string;
   project: number;
+  use_identity_composite_key_for_hashing?: boolean;
 }
 
 export interface ApiSegment {
@@ -69,6 +70,8 @@ export interface Environment {
   id: number;
   name: string;
   apiKey: string;
+  /** Percentage splits hash `<apiKey>_<identifier>` (true) or the identity's database id. */
+  compositeHashKey?: boolean;
 }
 
 export interface EnvFlagState {

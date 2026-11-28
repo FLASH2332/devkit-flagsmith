@@ -3,7 +3,12 @@ import type { ApiEnvironment, ApiFeatureState, Environment } from "./types.js";
 
 export async function listEnvironments(client: FlagsmithClient, projectId: number): Promise<Environment[]> {
   const envs = await client.list<ApiEnvironment>(`/environments/?project=${projectId}`);
-  return envs.map((e) => ({ id: e.id, name: e.name, apiKey: e.api_key }));
+  return envs.map((e) => ({
+    id: e.id,
+    name: e.name,
+    apiKey: e.api_key,
+    compositeHashKey: e.use_identity_composite_key_for_hashing,
+  }));
 }
 
 /**
