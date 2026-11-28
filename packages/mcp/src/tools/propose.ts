@@ -58,8 +58,15 @@ export function registerProposeTools(server: McpServer, ctx: ToolContext): void 
         const pattern = ws.config.conventions.namePattern;
         if (!new RegExp(pattern).test(name)) throw new InputError(`"${name}" does not match the naming convention ${pattern}.`);
         if (snap.flags.some((f) => f.name === name)) throw new InputError(`Flag "${name}" already exists. Use get_flag or another name.`);
-        const envs = enableIn ?? snap.environments.map((e) => e.name).filter((e) => /^dev/i.test(e));
+        const isDev = (e: string) => /^dev/i.test(e) && !ws.config.protectedEnvironments.includes(e);
+        const envs = enableIn ?? snap.environments.map((e) => e.name).filter(isDev);
         envs.forEach((e) => checkEnv(snap, e));
+        const notDev = envs.filter((e) => !isDev(e));
+        if (notDev.length) {
+          throw new InputError(
+            `New flags can only start on in dev environments, not ${notDev.join(", ")}. Create the flag first, then use propose_toggle for other environments.`,
+          );
+        }
         return { title: `Create flag ${name}`, reason, actions: [{ type: "create_flag", flag: name, description, enableIn: envs }] };
       }),
     ),
@@ -141,7 +148,7 @@ export function registerProposeTools(server: McpServer, ctx: ToolContext): void 
     {
       title: "Propose: update flag",
       description: `Propose a new description for a flag. ${CHANGE}`,
-      inputSchema: { flag: z.string(), description: z.string(), reason },
+      inputSchema: { flag: z.string(), description: z.string().min(1), reason },
       annotations: annotations(false),
     },
     safe(({ flag, description, reason }) =>
@@ -196,8 +203,14 @@ export function registerProposeTools(server: McpServer, ctx: ToolContext): void 
       }
       const winner = readout.winner;
       return propose("propose_experiment_rollout", (snap) => {
-        findFlag(snap, result.flag);
-        checkEnv(snap, environment);
+        const s = findFlag(snap, result.flag).states[checkEnv(snap, environment)];
+        const split = s && s.rolloutPercent !== null && s.rolloutPercent !== 0 && s.rolloutPercent !== 100;
+        if (s && (s.segmentOverrides > 0 || split)) {
+          throw new InputError(
+            `\`${result.flag}\` in ${environment} still has ${s.segmentOverrides} segment override(s)${split ? ` and a ${s.rolloutPercent}% split` : ""}. ` +
+              "Remove the experiment's split and segment overrides first (they would keep serving other variants), then propose the rollout again.",
+          );
+        }
         return {
           title: `Roll out ${experiment} winner ${winner} in ${environment}`,
           reason,

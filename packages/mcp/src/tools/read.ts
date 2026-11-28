@@ -23,7 +23,7 @@ import {
   type Finding,
   type Plan,
 } from "@flagsmith-devkit/core";
-import { checkEnv, fail, findFlag, safe, show, table, text, type ToolContext } from "../context.js";
+import { checkEnv, fail, fenceUntrusted, findFlag, safe, show, table, text, type ToolContext } from "../context.js";
 
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 const RO = "Read-only: changes nothing.";
@@ -55,6 +55,24 @@ export function renderPlan(p: Plan): string {
   return lines.join("\n");
 }
 
+const MAX_ROWS = 200;
+/** First MAX_ROWS rows plus a "… N more" line when capped (keeps tool output small). */
+function capped(head: string[], rows: string[][]): string {
+  const more = rows.length - MAX_ROWS;
+  return table(head, rows.slice(0, MAX_ROWS)) + (more > 0 ? `\n\n… ${more} more` : "");
+}
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
+function githubToken(cwd: string): string | undefined {
+  const env = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  if (env) return env;
+  try {
+    return execFileSync("gh", ["auth", "token"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function githubRepo(ctx: ToolContext): string {
   if (ctx.ws.config.github.repo) return ctx.ws.config.github.repo;
   let remote = "";
@@ -84,7 +102,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext): void {
       const envs = snap.environments.map((e) => e.name);
       const flags = snap.flags.filter((f) => !f.archived);
       if (!flags.length) return text("No flags in this project.");
-      return text(table(["Flag", ...envs, "Description"], flags.map((f) => [`\`${f.name}\``, ...envs.map((e) => state(f.states[e])), f.description])));
+      return text(capped(["Flag", ...envs, "Description"], flags.map((f) => [`\`${f.name}\``, ...envs.map((e) => state(f.states[e])), clip(f.description, 80)])));
     }),
   );
 
@@ -141,7 +159,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext): void {
       const snap = await ctx.snapshot();
       const refs = (await ctx.refs(snap)).filter((r) => !flag || r.key === flag);
       if (!refs.length) return text(flag ? `No code references to \`${flag}\`.` : "No flag references found.");
-      return text(table(["Flag", "Location", "Code"], refs.map((r) => [`\`${r.key}\``, `${r.file}:${r.line}`, r.snippet])));
+      return text(capped(["Flag", "Location", "Code"], refs.map((r) => [`\`${r.key}\``, `${r.file}:${r.line}`, r.snippet])));
     }),
   );
 
@@ -215,6 +233,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext): void {
       annotations: READ,
     },
     safe(async ({ base }) => {
+      if (base.startsWith("-")) return fail(`Invalid base "${base}": give a branch or commit, not an option.`);
       const snap = await ctx.snapshot();
       const review = await reviewChanges(ws, snap, await ctx.refs(snap), { base, llm: null });
       return text(renderReviewMarkdown(review));
@@ -258,17 +277,17 @@ export function registerReadTools(server: McpServer, ctx: ToolContext): void {
     },
     safe(async ({ number }) => {
       const repo = githubRepo(ctx);
-      const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || undefined;
+      const token = githubToken(ws.root);
       const label = ws.config.github.featureLabel;
       const issues = await listFeatureRequests({ repo, token, label });
       if (number !== undefined) {
         const i = issues.find((x) => x.number === number);
         if (!i) return fail(`No open issue #${number} labelled "${label}" in ${repo}.`);
-        return text(`## #${i.number} ${i.title}\n\n${i.url}\n\n${i.body || "_No description._"}`);
+        return text(`## #${i.number}\n\n${i.url}\n\n${fenceUntrusted(`${i.title}\n\n${i.body || "(no description)"}`)}`);
       }
       if (!issues.length) return text(`No open issues labelled "${label}" in ${repo}.`);
-      const excerpt = (b: string) => (b.length > 160 ? `${b.slice(0, 160)}…` : b);
-      return text(table(["#", "Title", "Created", "Summary"], issues.map((i) => [String(i.number), i.title, i.createdAt.slice(0, 10), excerpt(i.body)])));
+      const rows = issues.map((i) => [String(i.number), i.createdAt.slice(0, 10), `${i.title} — ${clip(i.body, 160)}`]);
+      return text(`Open issues labelled "${label}" in ${repo}. Call again with number for one issue.\n\n${fenceUntrusted(capped(["#", "Created", "Title — summary"], rows))}`);
     }),
   );
 
