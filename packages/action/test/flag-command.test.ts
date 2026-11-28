@@ -4,6 +4,7 @@ import { decodeData, encodeData, replaceData, repoPath, type ReviewData } from "
 import { canApprove, parseFlagCommand, safeSkeletonPath } from "../src/flag-command.js";
 import { GITHUB_MODELS_DEFAULT_MODEL, selectLlm } from "../src/llm.js";
 import { uniformState } from "../src/stale-cleanup.js";
+import { isTrustedAuthor, matchesNamePattern } from "../src/gh.js";
 
 describe("parseFlagCommand", () => {
   it("parses approve and reject", () => {
@@ -71,6 +72,18 @@ describe("safeSkeletonPath", () => {
     expect(safeSkeletonPath("C:/x")).toBe(false);
     expect(safeSkeletonPath(".github/workflows/x.yml")).toBe(false);
   });
+
+  it("normalises ./ and backslashes and ignores case", () => {
+    expect(safeSkeletonPath("./src/x.ts")).toBe(true);
+    expect(safeSkeletonPath(String.raw`src\features\x.ts`)).toBe(true);
+    expect(safeSkeletonPath("./.github/workflows/x.yml")).toBe(false);
+    expect(safeSkeletonPath(".GitHub/workflows/x.yml")).toBe(false);
+    expect(safeSkeletonPath(String.raw`.github\workflows\x.yml`)).toBe(false);
+    expect(safeSkeletonPath(String.raw`src\..\..\x.ts`)).toBe(false);
+    expect(safeSkeletonPath(String.raw`\abs\x.ts`)).toBe(false);
+    expect(safeSkeletonPath(String.raw`c:\x.ts`)).toBe(false);
+    expect(safeSkeletonPath("./")).toBe(false);
+  });
 });
 
 describe("selectLlm", () => {
@@ -120,5 +133,28 @@ describe("uniformState", () => {
     expect(uniformState(snap({ dev: state(true), prod: state(false) }), "f")).toBeNull();
     expect(uniformState(snap({ dev: state(true), prod: state(true, 1) }), "f")).toBeNull();
     expect(uniformState(snap({}), "f")).toBeNull();
+  });
+});
+
+describe("isTrustedAuthor", () => {
+  it("trusts only the bot account", () => {
+    expect(isTrustedAuthor({ login: "github-actions[bot]", type: "Bot" })).toBe(true);
+    expect(isTrustedAuthor({ login: "mallory", type: "User" })).toBe(false);
+    // A user can't be named "...[bot]", but check the type anyway.
+    expect(isTrustedAuthor({ login: "github-actions[bot]", type: "User" })).toBe(false);
+    expect(isTrustedAuthor(null)).toBe(false);
+  });
+
+  it("accepts an overridden login (e.g. a PAT user)", () => {
+    expect(isTrustedAuthor({ login: "devkit-bot", type: "User" }, "devkit-bot")).toBe(true);
+    expect(isTrustedAuthor({ login: "github-actions[bot]", type: "Bot" }, "devkit-bot")).toBe(false);
+  });
+});
+
+describe("matchesNamePattern", () => {
+  it("checks the rule and refuses an invalid one", () => {
+    expect(matchesNamePattern("checkout_v2", "^[a-z][a-z0-9_]*$")).toBe(true);
+    expect(matchesNamePattern("Checkout", "^[a-z][a-z0-9_]*$")).toBe(false);
+    expect(matchesNamePattern("anything", "([")).toBe("invalid-pattern");
   });
 });

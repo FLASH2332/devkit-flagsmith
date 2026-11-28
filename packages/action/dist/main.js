@@ -19752,10 +19752,10 @@ Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
       (0, command_1.issueCommand)("error", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
     exports2.error = error2;
-    function warning3(message, properties = {}) {
+    function warning4(message, properties = {}) {
       (0, command_1.issueCommand)("warning", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
-    exports2.warning = warning3;
+    exports2.warning = warning4;
     function notice2(message, properties = {}) {
       (0, command_1.issueCommand)("notice", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
@@ -25580,12 +25580,12 @@ var require_log = __commonJS({
       if (logLevel === "debug")
         console.log(...messages);
     }
-    function warn(logLevel, warning3) {
+    function warn(logLevel, warning4) {
       if (logLevel === "debug" || logLevel === "warn") {
         if (typeof node_process.emitWarning === "function")
-          node_process.emitWarning(warning3);
+          node_process.emitWarning(warning4);
         else
-          console.warn(warning3);
+          console.warn(warning4);
       }
     }
     exports2.debug = debug;
@@ -29055,9 +29055,9 @@ var require_composer = __commonJS({
         this.prelude = [];
         this.errors = [];
         this.warnings = [];
-        this.onError = (source, code, message, warning3) => {
+        this.onError = (source, code, message, warning4) => {
           const pos = getErrorPos(source);
-          if (warning3)
+          if (warning4)
             this.warnings.push(new errors.YAMLWarning(pos, code, message));
           else
             this.errors.push(new errors.YAMLParseError(pos, code, message));
@@ -29130,10 +29130,10 @@ ${cb}` : comment;
           console.dir(token, { depth: null });
         switch (token.type) {
           case "directive":
-            this.directives.add(token.source, (offset, message, warning3) => {
+            this.directives.add(token.source, (offset, message, warning4) => {
               const pos = getErrorPos(token);
               pos[0] += offset;
-              this.onError(pos, "BAD_DIRECTIVE", message, warning3);
+              this.onError(pos, "BAD_DIRECTIVE", message, warning4);
             });
             this.prelude.push(token.source);
             this.atDirectives = true;
@@ -31175,7 +31175,7 @@ var require_public_api = __commonJS({
       const doc = parseDocument(src, options);
       if (!doc)
         return null;
-      doc.warnings.forEach((warning3) => log.warn(doc.options.logLevel, warning3));
+      doc.warnings.forEach((warning4) => log.warn(doc.options.logLevel, warning4));
       if (doc.errors.length > 0) {
         if (doc.options.logLevel !== "silent")
           throw doc.errors[0];
@@ -42475,14 +42475,14 @@ function location(f, linkBase) {
   return linkBase ? ` ([${label}](${linkBase}/${r.file}#L${r.line}))` : ` (${label})`;
 }
 function renderComment(report, opts) {
-  const { error: error2, warning: warning3, info: info7 } = report.counts;
+  const { error: error2, warning: warning4, info: info7 } = report.counts;
   const lines = [MARKER, "## \u{1F6A9} Flagsmith DevKit report", ""];
   lines.push(
     opts.passed ? `\u2705 **Passed** (failing on \`${opts.failOn}\` and above)` : `\u274C **Failed**: findings at \`${opts.failOn}\` or above`,
     "",
     `| ${ICON.error} Errors | ${ICON.warning} Warnings | ${ICON.info} Info |`,
     "|---|---|---|",
-    `| ${error2} | ${warning3} | ${info7} |`,
+    `| ${error2} | ${warning4} | ${info7} |`,
     ""
   );
   const groups = /* @__PURE__ */ new Map();
@@ -42581,10 +42581,19 @@ function octokit() {
   if (!token) throw new Error("github-token is required for this mode");
   return github.getOctokit(token);
 }
+var DEFAULT_BOT_LOGIN = "github-actions[bot]";
+function botLogin() {
+  return core.getInput("bot-login").trim() || DEFAULT_BOT_LOGIN;
+}
+function isTrustedAuthor(user, login = DEFAULT_BOT_LOGIN) {
+  if (!user || user.login?.toLowerCase() !== login.toLowerCase()) return false;
+  return !login.endsWith("[bot]") || user.type === "Bot";
+}
 async function findComment(gh, issueNumber, marker) {
   const { owner, repo } = github.context.repo;
+  const login = botLogin();
   const comments = await gh.paginate(gh.rest.issues.listComments, { owner, repo, issue_number: issueNumber, per_page: 100 });
-  return comments.find((c) => c.body?.includes(marker));
+  return comments.find((c) => c.body?.includes(marker) && isTrustedAuthor(c.user, login));
 }
 async function upsertComment(gh, issueNumber, marker, body) {
   const { owner, repo } = github.context.repo;
@@ -42627,6 +42636,14 @@ async function defaultBranch(gh) {
   const ref = await gh.rest.git.getRef({ owner, repo, ref: `heads/${data.default_branch}` });
   return { name: data.default_branch, sha: ref.data.object.sha };
 }
+async function deleteBranch(gh, branch) {
+  const { owner, repo } = github.context.repo;
+  try {
+    await gh.rest.git.deleteRef({ owner, repo, ref: `heads/${branch}` });
+  } catch (err) {
+    core.warning(`Could not delete branch ${branch}: ${err.message}`);
+  }
+}
 async function createBranch(gh, branch, sha) {
   const { owner, repo } = github.context.repo;
   try {
@@ -42655,11 +42672,13 @@ async function createDevFlag(ws, name, description) {
   return { created: true, enabledIn };
 }
 function matchesNamePattern(name, pattern) {
+  let re;
   try {
-    return new RegExp(pattern).test(name);
+    re = new RegExp(pattern);
   } catch {
-    return true;
+    return "invalid-pattern";
   }
+  return re.test(name);
 }
 
 // src/feature-issue.ts
@@ -42701,9 +42720,13 @@ function parseFlagCommand(body) {
 function canApprove(association) {
   return ["OWNER", "MEMBER", "COLLABORATOR"].includes((association ?? "").toUpperCase());
 }
+function normalizeSkeletonPath(file) {
+  return file.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "");
+}
 function safeSkeletonPath(file) {
-  const p = file.replace(/\\/g, "/");
-  return !!p && !p.startsWith("/") && !/^[A-Za-z]:/.test(p) && !p.split("/").includes("..") && !p.startsWith(".github/");
+  const p = normalizeSkeletonPath(file);
+  const segs = p.toLowerCase().split("/");
+  return !!p && !p.startsWith("/") && !/^[a-z]:/i.test(p) && !segs.includes("..") && segs[0] !== ".github";
 }
 async function runFlagCommand(ws, gh, llm, dir) {
   const { comment, issue } = github3.context.payload;
@@ -42729,7 +42752,16 @@ async function runFlagCommand(ws, gh, llm, dir) {
     return;
   }
   const pattern = ws.config.conventions.namePattern;
-  if (!matchesNamePattern(cmd.flag, pattern)) {
+  const valid = matchesNamePattern(cmd.flag, pattern);
+  if (valid === "invalid-pattern") {
+    await reply(
+      gh,
+      n,
+      `The naming rule \`${pattern}\` (conventions.namePattern) is not a valid regular expression, so no flag was created. Fix the config first.`
+    );
+    return;
+  }
+  if (!valid) {
     await reply(gh, n, `\`${cmd.flag}\` doesn't match the naming rule \`${pattern}\`. Nothing was created.`);
     return;
   }
@@ -42810,18 +42842,28 @@ Branch \`${branch}\` already exists, so no new draft PR was opened.`);
   }
   const written = [];
   const skipped = [];
-  for (const s of proposal.skeleton) {
-    const path = repoPath(dir, s.file.replace(/\\/g, "/"));
-    if (!safeSkeletonPath(s.file) || await getFile(gh, path, branch)) {
-      skipped.push(s.file);
-      continue;
+  try {
+    for (const s of proposal.skeleton) {
+      const file = normalizeSkeletonPath(s.file);
+      const path = repoPath(dir, file);
+      if (!safeSkeletonPath(s.file) || await getFile(gh, path, branch)) {
+        skipped.push(s.file);
+        continue;
+      }
+      const code = proposal.flag === flag ? s.code : s.code.split(proposal.flag).join(flag);
+      await putFile(gh, path, code.endsWith("\n") ? code : `${code}
+`, branch, `feat(${flag}): add skeleton ${file}`);
+      written.push(path);
     }
-    const code = proposal.flag === flag ? s.code : s.code.split(proposal.flag).join(flag);
-    await putFile(gh, path, code.endsWith("\n") ? code : `${code}
-`, branch, `feat(${flag}): add skeleton ${s.file}`);
-    written.push(path);
+  } catch (err) {
+    await deleteBranch(gh, branch);
+    await reply(gh, n, `${created}
+
+Writing the skeleton to \`${branch}\` failed (${err.message}); the branch was removed and no draft PR was opened.`);
+    return;
   }
   if (!written.length) {
+    await deleteBranch(gh, branch);
     await reply(gh, n, `${created}
 
 The proposal had no new files to write${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}, so no draft PR was opened.`);
@@ -42836,18 +42878,24 @@ The proposal had no new files to write${skipped.length ? ` (skipped ${skipped.jo
     "",
     "<sub>Opened by Flagsmith DevKit from the approved proposal</sub>"
   ].join("\n");
-  const { data: pr } = await gh.rest.pulls.create({
-    owner,
-    repo,
-    head: branch,
-    base: base.name,
-    draft: true,
-    title: `Feature: ${title} (behind ${flag})`,
-    body
-  });
-  await reply(gh, n, `${created}
+  try {
+    const { data: pr } = await gh.rest.pulls.create({
+      owner,
+      repo,
+      head: branch,
+      base: base.name,
+      draft: true,
+      title: `Feature: ${title} (behind ${flag})`,
+      body
+    });
+    await reply(gh, n, `${created}
 
 Opened draft PR ${pr.html_url} with the skeleton on \`${branch}\`.`);
+  } catch (err) {
+    await reply(gh, n, `${created}
+
+The skeleton is on \`${branch}\`, but opening the draft PR failed (${err.message}). Open it by hand.`);
+  }
 }
 
 // src/llm.ts
@@ -42893,6 +42941,7 @@ var core5 = __toESM(require_core());
 var github4 = __toESM(require_github());
 var STALE_ISSUE_TITLE = "Stale feature flags";
 var MAX_PRS = 3;
+var unusedLine = (flags) => `Not referenced in code (nothing to remove; delete them in Flagsmith): ${flags.map((f) => `\`${f}\``).join(", ")}`;
 var esc2 = (s) => s.replace(/\|/g, "\\|");
 function uniformState(snapshot, flag) {
   const states = Object.values(snapshot.flags.find((f) => f.name === flag)?.states ?? {});
@@ -42905,10 +42954,12 @@ async function runStaleCleanup(ws, gh, llm, dir) {
   const snapshot = await fetchSnapshot(createClient(ws), ws.config.projectId);
   const refs = await scanWorkspace(ws.root, ws.config, snapshot.flags.map((f) => f.name));
   const maxAgeDays = ws.config.conventions.maxAgeDays ?? ws.config.stale.maxAgeDays;
-  const stale = findStale(snapshot, refs, { maxAgeDays }).filter((f) => f.check === "stale" && f.flag);
-  core5.info(`${stale.length} stale flag(s) older than ${maxAgeDays} days.`);
+  const findings = findStale(snapshot, refs, { maxAgeDays });
+  const stale = findings.filter((f) => f.check === "stale" && f.flag);
+  const unused = findings.filter((f) => f.check === "unused" && f.flag).map((f) => f.flag);
+  core5.info(`${stale.length} stale flag(s) older than ${maxAgeDays} days, ${unused.length} not referenced in code.`);
   if (!llm) {
-    await upsertStaleIssue(gh, stale, maxAgeDays);
+    await upsertStaleIssue(gh, stale, unused, maxAgeDays);
     return;
   }
   const opened = [];
@@ -42937,9 +42988,13 @@ async function runStaleCleanup(ws, gh, llm, dir) {
       changes.push({ path: repoPath(dir, file), content: next });
     }
     if (!ok || !changes.length || !base) continue;
-    const pr = await openRemovalPr(gh, base, flag, keep, changes);
-    if (pr) opened.push(`${flag}: ${pr}`);
-    else failed.push(`${flag} (branch chore/remove-flag-${flag} already exists)`);
+    try {
+      const pr = await openRemovalPr(gh, base, flag, keep, changes);
+      if (pr) opened.push(`${flag}: ${pr}`);
+      else failed.push(`${flag} (branch chore/remove-flag-${flag} already exists)`);
+    } catch (err) {
+      failed.push(`${flag} (${err.message}; branch removed)`);
+    }
   }
   const summary3 = [
     "## Stale flag cleanup",
@@ -42948,16 +43003,18 @@ async function runStaleCleanup(ws, gh, llm, dir) {
     ...opened.map((o) => `- ${o}`),
     ...mixed.length ? ["", `Skipped (state differs between environments or has segment overrides): ${mixed.join(", ")}`] : [],
     ...failed.length ? ["", "Not removed:", ...failed.map((x) => `- ${x}`)] : [],
+    ...unused.length ? ["", unusedLine(unused)] : [],
     ...stale.length > MAX_PRS ? ["", `At most ${MAX_PRS} PRs per run; the rest wait for the next run.`] : []
   ].join("\n");
   core5.info(summary3);
   await core5.summary.addRaw(summary3).write();
 }
-async function upsertStaleIssue(gh, stale, maxAgeDays) {
+async function upsertStaleIssue(gh, stale, unused, maxAgeDays) {
   const { owner, repo } = github4.context.repo;
-  const issues = await gh.paginate(gh.rest.issues.listForRepo, { owner, repo, state: "open", per_page: 100 });
-  const existing = issues.find((i) => !i.pull_request && i.title === STALE_ISSUE_TITLE);
-  if (!stale.length && !existing) {
+  const login = botLogin();
+  const issues = await gh.paginate(gh.rest.issues.listForRepo, { owner, repo, state: "open", creator: login, per_page: 100 });
+  const existing = issues.find((i) => !i.pull_request && i.title === STALE_ISSUE_TITLE && isTrustedAuthor(i.user, login));
+  if (!stale.length && !unused.length && !existing) {
     core5.info("No stale flags; no issue needed.");
     return;
   }
@@ -42972,9 +43029,15 @@ async function upsertStaleIssue(gh, stale, maxAgeDays) {
     }),
     "",
     "Configure a model (`DEVKIT_LLM_API_KEY` or `use-github-models: true`) to have DevKit open removal PRs.",
+    ...unused.length ? ["", unusedLine(unused)] : [],
     "",
     "<sub>Updated by Flagsmith DevKit stale-cleanup</sub>"
-  ].join("\n") : "No stale flags right now. \u{1F389}\n\n<sub>Updated by Flagsmith DevKit stale-cleanup</sub>";
+  ].join("\n") : [
+    "No stale flags in code right now.",
+    ...unused.length ? ["", unusedLine(unused)] : [],
+    "",
+    "<sub>Updated by Flagsmith DevKit stale-cleanup</sub>"
+  ].join("\n");
   if (existing) await gh.rest.issues.update({ owner, repo, issue_number: existing.number, body });
   else await gh.rest.issues.create({ owner, repo, title: STALE_ISSUE_TITLE, body });
   core5.info(`${existing ? "Updated" : "Opened"} issue "${STALE_ISSUE_TITLE}".`);
@@ -42982,29 +43045,34 @@ async function upsertStaleIssue(gh, stale, maxAgeDays) {
 async function openRemovalPr(gh, base, flag, keep, changes) {
   const branch = `chore/remove-flag-${flag}`;
   if (!await createBranch(gh, branch, base.sha)) return null;
-  for (const c of changes) {
-    const current = await getFile(gh, c.path, branch);
-    await putFile(gh, c.path, c.content, branch, `chore(flags): remove ${flag} from ${c.path}`, current?.sha);
+  try {
+    for (const c of changes) {
+      const current = await getFile(gh, c.path, branch);
+      await putFile(gh, c.path, c.content, branch, `chore(flags): remove ${flag} from ${c.path}`, current?.sha);
+    }
+    const { owner, repo } = github4.context.repo;
+    const { data } = await gh.rest.pulls.create({
+      owner,
+      repo,
+      head: branch,
+      base: base.name,
+      title: `Remove stale flag ${flag}`,
+      body: [
+        `\`${flag}\` is ${keep} in every environment, so this PR keeps the "${keep}" code path and removes the flag checks.`,
+        "",
+        "Files:",
+        ...changes.map((c) => `- \`${c.path}\``),
+        "",
+        `After merging, the flag can be deleted in Flagsmith: run \`devkit delete ${flag}\` or approve a delete plan.`,
+        "",
+        "<sub>Opened by Flagsmith DevKit stale-cleanup. Review the model's edits carefully.</sub>"
+      ].join("\n")
+    });
+    return data.html_url;
+  } catch (err) {
+    await deleteBranch(gh, branch);
+    throw err;
   }
-  const { owner, repo } = github4.context.repo;
-  const { data } = await gh.rest.pulls.create({
-    owner,
-    repo,
-    head: branch,
-    base: base.name,
-    title: `Remove stale flag ${flag}`,
-    body: [
-      `\`${flag}\` is ${keep} in every environment, so this PR keeps the "${keep}" code path and removes the flag checks.`,
-      "",
-      "Files:",
-      ...changes.map((c) => `- \`${c.path}\``),
-      "",
-      `After merging, the flag can be deleted in Flagsmith: run \`devkit delete ${flag}\` or approve a delete plan.`,
-      "",
-      "<sub>Opened by Flagsmith DevKit stale-cleanup. Review the model's edits carefully.</sub>"
-    ].join("\n")
-  });
-  return data.html_url;
 }
 
 // src/main.ts

@@ -28,10 +28,28 @@ export function octokit(): Octokit {
   return github.getOctokit(token);
 }
 
+export const DEFAULT_BOT_LOGIN = "github-actions[bot]";
+
+/** Login whose comments and issues DevKit trusts (`bot-login` input, default github-actions[bot]). */
+export function botLogin(): string {
+  return core.getInput("bot-login").trim() || DEFAULT_BOT_LOGIN;
+}
+
+/**
+ * True when `user` is DevKit's own account. Anyone can paste a marker or devkit-data block, so only
+ * content written by the bot is read back. A `[bot]` login must also be a Bot account.
+ */
+export function isTrustedAuthor(user: { login?: string; type?: string } | null | undefined, login = DEFAULT_BOT_LOGIN): boolean {
+  if (!user || user.login?.toLowerCase() !== login.toLowerCase()) return false;
+  return !login.endsWith("[bot]") || user.type === "Bot";
+}
+
+/** The bot's own comment carrying `marker`; comments by anyone else are ignored. */
 export async function findComment(gh: Octokit, issueNumber: number, marker: string) {
   const { owner, repo } = github.context.repo;
+  const login = botLogin();
   const comments = await gh.paginate(gh.rest.issues.listComments, { owner, repo, issue_number: issueNumber, per_page: 100 });
-  return comments.find((c) => c.body?.includes(marker));
+  return comments.find((c) => c.body?.includes(marker) && isTrustedAuthor(c.user, login));
 }
 
 /** Create or update the comment carrying `marker` on an issue or PR. */
@@ -83,6 +101,16 @@ export async function defaultBranch(gh: Octokit): Promise<{ name: string; sha: s
   return { name: data.default_branch, sha: ref.data.object.sha };
 }
 
+/** Delete a branch, ignoring errors (cleanup after a failed write). */
+export async function deleteBranch(gh: Octokit, branch: string): Promise<void> {
+  const { owner, repo } = github.context.repo;
+  try {
+    await gh.rest.git.deleteRef({ owner, repo, ref: `heads/${branch}` });
+  } catch (err) {
+    core.warning(`Could not delete branch ${branch}: ${(err as Error).message}`);
+  }
+}
+
 /** Create `branch` at `sha`. False when it already exists. */
 export async function createBranch(gh: Octokit, branch: string, sha: string): Promise<boolean> {
   const { owner, repo } = github.context.repo;
@@ -117,11 +145,13 @@ export async function createDevFlag(ws: Workspace, name: string, description: st
   return { created: true, enabledIn };
 }
 
-/** True when `name` satisfies the team naming rule. An invalid pattern accepts everything. */
-export function matchesNamePattern(name: string, pattern: string): boolean {
+/** Whether `name` satisfies the team naming rule; "invalid-pattern" when the rule itself doesn't compile. */
+export function matchesNamePattern(name: string, pattern: string): boolean | "invalid-pattern" {
+  let re: RegExp;
   try {
-    return new RegExp(pattern).test(name);
+    re = new RegExp(pattern);
   } catch {
-    return true;
+    return "invalid-pattern";
   }
+  return re.test(name);
 }

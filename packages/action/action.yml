@@ -30,6 +30,9 @@ inputs:
   github-token:
     description: Token used for comments, commits, branches and PRs (and for GitHub Models when enabled)
     default: ${{ github.token }}
+  bot-login:
+    description: Login whose comments and issues DevKit trusts when reading its own data back (set it when github-token is a PAT or app token)
+    default: github-actions[bot]
   llm-api-key:
     description: API key for an OpenAI-compatible model (store it as a secret). Without a key (and without use-github-models or DEVKIT_LLM_* env), every mode uses its rule-based path or skips.
     required: false

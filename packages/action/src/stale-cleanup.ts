@@ -14,10 +14,13 @@ import {
   type Workspace,
 } from "@flagsmith-devkit/core";
 import { repoPath } from "./data.js";
-import { createBranch, defaultBranch, getFile, putFile, type Octokit } from "./gh.js";
+import { botLogin, createBranch, defaultBranch, deleteBranch, getFile, isTrustedAuthor, putFile, type Octokit } from "./gh.js";
 
 export const STALE_ISSUE_TITLE = "Stale feature flags";
 const MAX_PRS = 3;
+
+const unusedLine = (flags: string[]) =>
+  `Not referenced in code (nothing to remove; delete them in Flagsmith): ${flags.map((f) => `\`${f}\``).join(", ")}`;
 
 const esc = (s: string) => s.replace(/\|/g, "\\|");
 
@@ -35,11 +38,14 @@ export async function runStaleCleanup(ws: Workspace, gh: Octokit, llm: LlmClient
   const snapshot = await fetchSnapshot(createClient(ws), ws.config.projectId);
   const refs = await scanWorkspace(ws.root, ws.config, snapshot.flags.map((f) => f.name));
   const maxAgeDays = ws.config.conventions.maxAgeDays ?? ws.config.stale.maxAgeDays;
-  const stale = findStale(snapshot, refs, { maxAgeDays }).filter((f) => f.check === "stale" && f.flag);
-  core.info(`${stale.length} stale flag(s) older than ${maxAgeDays} days.`);
+  const findings = findStale(snapshot, refs, { maxAgeDays });
+  const stale = findings.filter((f) => f.check === "stale" && f.flag);
+  // No code references: nothing to remove from code, they can just be deleted in Flagsmith.
+  const unused = findings.filter((f) => f.check === "unused" && f.flag).map((f) => f.flag!);
+  core.info(`${stale.length} stale flag(s) older than ${maxAgeDays} days, ${unused.length} not referenced in code.`);
 
   if (!llm) {
-    await upsertStaleIssue(gh, stale, maxAgeDays);
+    await upsertStaleIssue(gh, stale, unused, maxAgeDays);
     return;
   }
 
@@ -70,9 +76,13 @@ export async function runStaleCleanup(ws: Workspace, gh: Octokit, llm: LlmClient
       changes.push({ path: repoPath(dir, file), content: next });
     }
     if (!ok || !changes.length || !base) continue;
-    const pr = await openRemovalPr(gh, base, flag, keep, changes);
-    if (pr) opened.push(`${flag}: ${pr}`);
-    else failed.push(`${flag} (branch chore/remove-flag-${flag} already exists)`);
+    try {
+      const pr = await openRemovalPr(gh, base, flag, keep, changes);
+      if (pr) opened.push(`${flag}: ${pr}`);
+      else failed.push(`${flag} (branch chore/remove-flag-${flag} already exists)`);
+    } catch (err) {
+      failed.push(`${flag} (${(err as Error).message}; branch removed)`);
+    }
   }
 
   const summary = [
@@ -82,17 +92,20 @@ export async function runStaleCleanup(ws: Workspace, gh: Octokit, llm: LlmClient
     ...opened.map((o) => `- ${o}`),
     ...(mixed.length ? ["", `Skipped (state differs between environments or has segment overrides): ${mixed.join(", ")}`] : []),
     ...(failed.length ? ["", "Not removed:", ...failed.map((x) => `- ${x}`)] : []),
+    ...(unused.length ? ["", unusedLine(unused)] : []),
     ...(stale.length > MAX_PRS ? ["", `At most ${MAX_PRS} PRs per run; the rest wait for the next run.`] : []),
   ].join("\n");
   core.info(summary);
   await core.summary.addRaw(summary).write();
 }
 
-async function upsertStaleIssue(gh: Octokit, stale: Finding[], maxAgeDays: number): Promise<void> {
+async function upsertStaleIssue(gh: Octokit, stale: Finding[], unused: string[], maxAgeDays: number): Promise<void> {
   const { owner, repo } = github.context.repo;
-  const issues = await gh.paginate(gh.rest.issues.listForRepo, { owner, repo, state: "open", per_page: 100 });
-  const existing = issues.find((i) => !i.pull_request && i.title === STALE_ISSUE_TITLE);
-  if (!stale.length && !existing) {
+  const login = botLogin();
+  const issues = await gh.paginate(gh.rest.issues.listForRepo, { owner, repo, state: "open", creator: login, per_page: 100 });
+  // Title alone could be forged by anyone; only update the bot's own issue.
+  const existing = issues.find((i) => !i.pull_request && i.title === STALE_ISSUE_TITLE && isTrustedAuthor(i.user, login));
+  if (!stale.length && !unused.length && !existing) {
     core.info("No stale flags; no issue needed.");
     return;
   }
@@ -108,10 +121,16 @@ async function upsertStaleIssue(gh: Octokit, stale: Finding[], maxAgeDays: numbe
         }),
         "",
         "Configure a model (`DEVKIT_LLM_API_KEY` or `use-github-models: true`) to have DevKit open removal PRs.",
+        ...(unused.length ? ["", unusedLine(unused)] : []),
         "",
         "<sub>Updated by Flagsmith DevKit stale-cleanup</sub>",
       ].join("\n")
-    : "No stale flags right now. 🎉\n\n<sub>Updated by Flagsmith DevKit stale-cleanup</sub>";
+    : [
+        "No stale flags in code right now.",
+        ...(unused.length ? ["", unusedLine(unused)] : []),
+        "",
+        "<sub>Updated by Flagsmith DevKit stale-cleanup</sub>",
+      ].join("\n");
   if (existing) await gh.rest.issues.update({ owner, repo, issue_number: existing.number, body });
   else await gh.rest.issues.create({ owner, repo, title: STALE_ISSUE_TITLE, body });
   core.info(`${existing ? "Updated" : "Opened"} issue "${STALE_ISSUE_TITLE}".`);
@@ -127,27 +146,32 @@ async function openRemovalPr(
 ): Promise<string | null> {
   const branch = `chore/remove-flag-${flag}`;
   if (!(await createBranch(gh, branch, base.sha))) return null;
-  for (const c of changes) {
-    const current = await getFile(gh, c.path, branch);
-    await putFile(gh, c.path, c.content, branch, `chore(flags): remove ${flag} from ${c.path}`, current?.sha);
+  try {
+    for (const c of changes) {
+      const current = await getFile(gh, c.path, branch);
+      await putFile(gh, c.path, c.content, branch, `chore(flags): remove ${flag} from ${c.path}`, current?.sha);
+    }
+    const { owner, repo } = github.context.repo;
+    const { data } = await gh.rest.pulls.create({
+      owner,
+      repo,
+      head: branch,
+      base: base.name,
+      title: `Remove stale flag ${flag}`,
+      body: [
+        `\`${flag}\` is ${keep} in every environment, so this PR keeps the "${keep}" code path and removes the flag checks.`,
+        "",
+        "Files:",
+        ...changes.map((c) => `- \`${c.path}\``),
+        "",
+        `After merging, the flag can be deleted in Flagsmith: run \`devkit delete ${flag}\` or approve a delete plan.`,
+        "",
+        "<sub>Opened by Flagsmith DevKit stale-cleanup. Review the model's edits carefully.</sub>",
+      ].join("\n"),
+    });
+    return data.html_url;
+  } catch (err) {
+    await deleteBranch(gh, branch);
+    throw err;
   }
-  const { owner, repo } = github.context.repo;
-  const { data } = await gh.rest.pulls.create({
-    owner,
-    repo,
-    head: branch,
-    base: base.name,
-    title: `Remove stale flag ${flag}`,
-    body: [
-      `\`${flag}\` is ${keep} in every environment, so this PR keeps the "${keep}" code path and removes the flag checks.`,
-      "",
-      "Files:",
-      ...changes.map((c) => `- \`${c.path}\``),
-      "",
-      `After merging, the flag can be deleted in Flagsmith: run \`devkit delete ${flag}\` or approve a delete plan.`,
-      "",
-      "<sub>Opened by Flagsmith DevKit stale-cleanup. Review the model's edits carefully.</sub>",
-    ].join("\n"),
-  });
-  return data.html_url;
 }

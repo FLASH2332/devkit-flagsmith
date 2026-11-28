@@ -67,8 +67,12 @@ jobs:
   # `/flag approve <name>` / `/flag reject <name>` on a PR or a feature issue. Runs on the default
   # branch checkout; PR code is only read through the API, never checked out or run.
   flag-command:
-    if: github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/flag ')
+    if: github.event_name == 'issue_comment' && contains(github.event.comment.body, '/flag ')
     runs-on: ubuntu-latest
+    # One command at a time per issue/PR, never cancelled mid-write.
+    concurrency:
+      group: devkit-flag-command-${{ github.event.issue.number }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         if: env.FLAGSMITH_ADMIN_KEY != ''
