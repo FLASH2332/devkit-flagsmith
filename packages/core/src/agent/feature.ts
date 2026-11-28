@@ -35,7 +35,8 @@ Reply as JSON: {"flag":string,"summary":string,"rollout":string[],"skeleton":[{"
   const user = JSON.stringify({ title: issue.title, body: issue.body.slice(0, 8000), existingFlags: existing });
   const reply = await llm.completeJson(system, user, ProposalSchema, { maxTokens: 2500 });
   if (!reply) return null;
-  return { ...reply, flag: normalizeFlagName(reply.flag, existing, ws.config.conventions.namePattern) };
+  const flag = normalizeFlagName(reply.flag, existing, ws.config.conventions.namePattern);
+  return flag ? { ...reply, flag } : null;
 }
 
 export function renderFeatureProposal(p: FeatureProposal, opts: { approveHint?: boolean } = {}): string {

@@ -7,8 +7,9 @@ import { riskScan, suggestFlagName, trimDiff } from "../src/agent/risk.js";
 import { SNAPSHOT } from "./fixtures.js";
 
 vi.mock("../src/agent/hygiene.js", () => ({ hygieneReport: () => [] }));
+const changed = vi.hoisted(() => ({ files: ["src/payments/charge.ts", "src/ui/button.ts"] }));
 vi.mock("../src/git/git.js", () => ({
-  gitChangedFiles: () => ["src/payments/charge.ts", "src/ui/button.ts"],
+  gitChangedFiles: () => changed.files,
   gitRoot: () => "/",
 }));
 
@@ -65,7 +66,9 @@ describe("reviewChanges", () => {
         { file: "src/auth/login.ts", score: 8, reasons: ["auth change"], suggestedFlag: "loginFlow", existingFlag: "nope", verdict: "add" },
       ],
     });
+    changed.files = [...changed.files, "src/auth/login.ts"];
     const r = await reviewChanges(cfg, SNAPSHOT, [], { base: "main", llm, diff: "diff" });
+    changed.files = changed.files.slice(0, 2);
     expect(r.usedModel).toBe(true);
     const by = Object.fromEntries(r.findings.map((f) => [f.file, f]));
     expect(Object.keys(by).sort()).toEqual(["src/auth/login.ts", "src/payments/charge.ts"]);
@@ -78,6 +81,17 @@ describe("reviewChanges", () => {
     const md = renderReviewMarkdown(r, { approveHint: true });
     expect(md).toContain("Reply /flag approve login_flow to create it");
     expect(md).toContain("[rules+model]");
+  });
+
+  it("ignores model findings for files outside the change", async () => {
+    const llm = fake({
+      findings: [
+        { file: "../etc/passwd", score: 9, reasons: ["x"], verdict: "add" },
+        { file: "src/other.ts", score: 9, reasons: ["x"], verdict: "add" },
+      ],
+    });
+    const r = await reviewChanges(ws, SNAPSHOT, [], { base: "main", llm, diff: "" });
+    expect(r.findings.map((f) => f.file)).toEqual(["src/payments/charge.ts"]);
   });
 
   it("falls back when model returns null", async () => {
@@ -98,6 +112,12 @@ describe("feature", () => {
     expect(dup?.flag).toBe("dark_mode_v2");
     expect(await proposeFeature(ws, SNAPSHOT, fake(null), { title: "t", body: "b" })).toBeNull();
     expect(renderFeatureProposal(p!, { approveHint: true })).toContain("/flag approve new_checkout_flow");
+  });
+
+  it("rejects names that cannot satisfy a strict namePattern", async () => {
+    const strict = { ...ws, config: DevkitConfigSchema.parse({ projectId: 1, conventions: { namePattern: "^(feat|exp)_[a-z_]+$" } }) };
+    expect(await proposeFeature(strict, SNAPSHOT, fake({ flag: "New Checkout" }), { title: "t", body: "b" })).toBeNull();
+    expect((await proposeFeature(strict, SNAPSHOT, fake({ flag: "feat_new_checkout" }), { title: "t", body: "b" }))?.flag).toBe("feat_new_checkout");
   });
 
   it("wrapWithModel / removeFlagWithModel sanity-check the reply", async () => {

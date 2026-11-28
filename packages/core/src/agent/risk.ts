@@ -83,7 +83,8 @@ export function riskScan(
   const existing = opts.snapshot.flags.map((f) => f.name);
   const findings: RiskFinding[] = [];
   for (const file of files) {
-    if (flagged.has(file)) continue; // already behind a flag
+    // Per-file, not per-hunk: any flag reference in the file counts as "already behind a flag".
+    if (flagged.has(file)) continue;
     const reasons: string[] = [];
     let score = 0;
     const hit = matchers.find((m) => m.re.test(file));
@@ -149,18 +150,22 @@ export function suggestFlagName(file: string, existing: string[]): string {
 }
 
 /**
- * Normalize a model-provided flag name to snake_case, avoiding existing names. Falls back to `fallback`
- * (itself made unique) when the result doesn't satisfy `pattern`.
+ * Normalize a model-provided flag name to snake_case, avoiding existing names. Tries `fallback` when the
+ * name doesn't satisfy `pattern`; returns undefined when no candidate conforms.
  */
-export function normalizeFlagName(name: string, existing: string[], pattern: string, fallback = "new_feature"): string {
-  let base = snakeWords(name).join("_");
-  if (/^[0-9]/.test(base)) base = `f_${base}`;
+export function normalizeFlagName(name: string, existing: string[], pattern: string, fallback = "new_feature"): string | undefined {
   let re: RegExp | undefined;
   try {
     re = new RegExp(pattern);
   } catch {
     re = undefined;
   }
-  if (!base || (re && !re.test(base))) base = fallback;
-  return uniqueName(base, existing);
+  let base = snakeWords(name).join("_");
+  if (/^[0-9]/.test(base)) base = `f_${base}`;
+  for (const candidate of [base, fallback]) {
+    if (!candidate) continue;
+    const unique = uniqueName(candidate, existing);
+    if (!re || re.test(unique)) return unique;
+  }
+  return undefined;
 }

@@ -78,13 +78,15 @@ export async function reviewChanges(
   const name = (raw: string | undefined, fallback?: string) => {
     if (!raw) return fallback;
     const n = normalizeFlagName(raw, taken, ws.config.conventions.namePattern);
-    taken.push(n);
-    return n;
+    if (n) taken.push(n);
+    return n ?? fallback;
   };
   const byFile = new Map(findings.map((f) => [f.file, f]));
   const dropped = new Set<string>();
   const added: RiskFinding[] = [];
+  const known = new Set([...files, ...refs.map((r) => r.file)]);
   for (const m of reply.findings) {
+    if (!known.has(m.file)) continue; // hallucinated or out-of-tree path
     const rule = byFile.get(m.file);
     const existingFlag = m.existingFlag && existing.includes(m.existingFlag) ? m.existingFlag : undefined;
     if (m.verdict === "drop") {
