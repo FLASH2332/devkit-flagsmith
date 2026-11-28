@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added (Flag Agent)
+- `packages/mcp`: an MCP server any agent can use, with read tools and `propose_*` tools. No tool changes Flagsmith directly.
+- Pending plans approved by a person in VS Code or with `devkit plan approve`.
+- `devkit review`, `devkit propose-feature` and `devkit mcp`.
+- Action modes for model-assisted PR review, `/flag approve`, feature issue proposals and stale cleanup. A model is optional.
+- VS Code: Pending changes view, MCP registration and GitHub feature request notifications.
+
 ### Changed
 - The Action now runs on Node 24 (`runs.using: node24`), and the workflows use `actions/checkout@v5`, `actions/setup-node@v5` and Corepack instead of `pnpm/action-setup`. This removes GitHub's Node 20 deprecation warning.
 - Environment-drift findings mention partial rollouts, e.g. "off in production (25% rollout)".

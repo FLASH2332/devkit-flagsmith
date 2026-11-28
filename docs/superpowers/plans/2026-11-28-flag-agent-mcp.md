@@ -1,6 +1,6 @@
 # Flagsmith Flag Agent (MCP) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add a model-agnostic Flagsmith agent to DevKit: an MCP server whose write tools only create pending plans, human approval in VS Code and the CLI, and optional-model GitHub automation.
 
@@ -22,6 +22,25 @@
 - No new runtime deps in core beyond what's present. `@modelcontextprotocol/sdk` only in `packages/mcp`.
 - Subagents do not commit. The controller commits after each wave.
 - Every task appends what needs a live check to `docs/agent/TESTING.md`.
+
+## Status (Nov 28, 22:00 IST)
+
+| Task | State |
+|---|---|
+| 1-2 Plans, approval, write APIs, LLM client | Done |
+| 3-4 Read-side and review analysis | Done, reviewed, fixed |
+| 5 MCP server | Done, reviewed, fixed |
+| 6 CLI | Done, reviewed, fixed |
+| 7 GitHub Action | Done, reviewed, fixed (live GitHub runs not tested) |
+| 8 VS Code | Done, reviewed, fixed (UI needs a human check) |
+| 9 Demo data and docs | Demo data and README done; test results pending |
+| Whole-branch review | Done; fixes committed in 2b5061b. Open: segment-override value format (confirm live) |
+| Live testing | In progress, on branch `agents-test` |
+
+Changes from the plan:
+- `devkit plan approve` needs an interactive terminal and a y/N confirmation, so an agent cannot approve its own plan.
+- `applyPlan` accepts only pending plans and checks a fingerprint of what the person reviewed.
+- The new-plan notification offers Review and Reject only.
 
 ## Review Focus
 
@@ -103,9 +122,9 @@ identityTraits(client, envKey, identityId): Promise<Record<string, string | numb
 identityOverrides(client, envKey, identityId): Promise<ApiFeatureState[]>
 ```
 
-- [ ] Write `plans.test.ts`: `createPlan writes pending plan with preview`, `listPlans filters by status`, `planTouchesProtected detects production`, `applyPlan refuses protected without confirm`, `applyPlan records partial failure` (fake client: first action ok, second 404 → status `failed`, results length 2, first ok true), `applyPlan rejects non-approved`... note: applyPlan accepts `pending` or `approved` (approval and apply are the same human step) but refuses `applied`/`rejected`.
-- [ ] Run, see failures; implement; run `corepack pnpm --filter @flagsmith-devkit/core test` → pass; `corepack pnpm -r typecheck` → pass.
-- [ ] Plan ids: `YYYYMMDD-HHMMSS-<4 hex>`. Writes are atomic (write tmp then rename).
+- [x] Write `plans.test.ts`: `createPlan writes pending plan with preview`, `listPlans filters by status`, `planTouchesProtected detects production`, `applyPlan refuses protected without confirm`, `applyPlan records partial failure` (fake client: first action ok, second 404 → status `failed`, results length 2, first ok true), `applyPlan rejects non-approved`... note: applyPlan accepts `pending` or `approved` (approval and apply are the same human step) but refuses `applied`/`rejected`.
+- [x] Run, see failures; implement; run `corepack pnpm --filter @flagsmith-devkit/core test` → pass; `corepack pnpm -r typecheck` → pass.
+- [x] Plan ids: `YYYYMMDD-HHMMSS-<4 hex>`. Writes are atomic (write tmp then rename).
 
 ### Task 2: Optional LLM client
 
@@ -119,7 +138,7 @@ class LlmClient { constructor(cfg: LlmConfig, fetchImpl?: typeof fetch);
   completeJson<T>(system: string, user: string, schema: ZodType<T>, opts?: { maxTokens?: number }): Promise<T | null> }
 createLlm(env?): LlmClient | null
 ```
-- [ ] Tests: `llmConfigFromEnv null without key`, `completeJson parses fenced JSON`, `completeJson returns null on invalid JSON`, `completeJson returns null on HTTP 500` (no throw). Sends `response_format: {type:"json_object"}` and strips ``` fences before parsing.
+- [x] Tests: `llmConfigFromEnv null without key`, `completeJson parses fenced JSON`, `completeJson returns null on invalid JSON`, `completeJson returns null on HTTP 500` (no throw). Sends `response_format: {type:"json_object"}` and strips ``` fences before parsing.
 
 ### Task 3: Read-side agent analysis (parallel subagent A)
 
@@ -140,8 +159,8 @@ readExperimentResults(ws): ExperimentResult[]           // from config experimen
 experimentReadout(r: ExperimentResult): { verdict: "winner" | "keep_running" | "no_difference"; winner?: string; summary: string }  // winner when top winProbability >= 0.95 and !srmWarning
 listFeatureRequests(opts: { repo: string; token?: string; label: string; fetchImpl? }): Promise<{ number: number; title: string; body: string; url: string; createdAt: string }[]>
 ```
-- [ ] Tests: `explain identity override wins`, `explain segment match`, `explain unknown identity` (identityFound false → environment default), `evaluateSegment operators` (table), `hygieneReport flags bad names and missing description`, `incidentSuspects ranks recently changed flag near file first`, `experimentReadout picks winner at 95%`, `experimentReadout keeps running on SRM`.
-- [ ] PERCENTAGE_SPLIT hashing: match Flagsmith engine (`md5` of `"<segmentId>,<identityKey>"`, value = int(hex,16) % 9999 / 9998 * 100, compare `<=` threshold). If uncertain, label the step "percentage bucket (approximate)". Add a TESTING.md line.
+- [x] Tests: `explain identity override wins`, `explain segment match`, `explain unknown identity` (identityFound false → environment default), `evaluateSegment operators` (table), `hygieneReport flags bad names and missing description`, `incidentSuspects ranks recently changed flag near file first`, `experimentReadout picks winner at 95%`, `experimentReadout keeps running on SRM`.
+- [x] PERCENTAGE_SPLIT hashing: match Flagsmith engine (`md5` of `"<segmentId>,<identityKey>"`, value = int(hex,16) % 9999 / 9998 * 100, compare `<=` threshold). If uncertain, label the step "percentage bucket (approximate)". Add a TESTING.md line.
 
 ### Task 4: Write-side agent analysis (parallel subagent B)
 
@@ -161,52 +180,52 @@ proposeFeature(ws, snapshot, llm: LlmClient, issue: { title: string; body: strin
 renderFeatureProposal(p: FeatureProposal, opts?: { approveHint?: boolean }): string
 wrapWithModel(llm: LlmClient, file: { path: string; content: string }, finding: RiskFinding, flag: string, callName = "isFeatureEnabled"): Promise<string | null>  // returns new file content or null
 ```
-- [ ] Tests (fake LlmClient): `riskScan flags payments path`, `trimDiff caps size`, `suggestFlagName avoids collision`, `reviewChanges without model returns rules only`, `reviewChanges merges model confirm/drop/add` (model drops one, adds one → sources correct), `reviewChanges falls back when model returns null`, `proposeFeature validates flag name against conventions` (bad name from model gets normalized to snake_case).
+- [x] Tests (fake LlmClient): `riskScan flags payments path`, `trimDiff caps size`, `suggestFlagName avoids collision`, `reviewChanges without model returns rules only`, `reviewChanges merges model confirm/drop/add` (model drops one, adds one → sources correct), `reviewChanges falls back when model returns null`, `proposeFeature validates flag name against conventions` (bad name from model gets normalized to snake_case).
 
 ### Task 5: MCP server (subagent C, after Tasks 1–4)
 
 **Files:** `packages/mcp/{package.json,tsconfig.json,tsup.config.ts,src/index.ts,src/server.ts,src/tools/read.ts,src/tools/propose.ts,src/prompts.ts}`; test `packages/mcp/test/server.test.ts`.
 
-- [ ] Package `@flagsmith-devkit/mcp`, bin `devkit-mcp`, tsup bundles core (`noExternal`) like the CLI. Args: `--cwd <dir>`. Loads `.env` via core loader.
-- [ ] `createServer(ws: Workspace, deps?: { client?: FlagsmithClient }): McpServer` in `server.ts`, tool list exactly as the spec's tables: read tools `list_flags get_flag find_references stale_report env_diff explain_flag_for_identity risk_scan hygiene_report whats_live list_feature_requests incident_suspects rollout_health experiment_readout list_plans get_plan`; propose tools `propose_create_flag propose_toggle propose_segment_override propose_set_value propose_delete_flag propose_update_flag propose_kill_switch propose_experiment_rollout`; prompts `plan_feature_from_issue wrap_risky_changes cleanup_stale_flags fix_hygiene flag_ops incident_response release_notes experiment_ideation ai_config_variants`.
-- [ ] Propose tools validate flag/env/segment names against the snapshot before writing, and return text: `Plan <id> is waiting for approval.` + preview + `Approve it in VS Code (Flagsmith: Pending changes) or run: devkit plan approve <id>`.
-- [ ] Tool output is markdown text (tables), concise. Every tool description says whether it changes anything.
-- [ ] Test with the SDK's in-memory transport + `Client`: `lists all tools and no apply tool`, `propose_toggle writes a pending plan`, `propose_toggle rejects unknown flag`, `list_flags returns table` (fake snapshot via injected client/cache).
+- [x] Package `@flagsmith-devkit/mcp`, bin `devkit-mcp`, tsup bundles core (`noExternal`) like the CLI. Args: `--cwd <dir>`. Loads `.env` via core loader.
+- [x] `createServer(ws: Workspace, deps?: { client?: FlagsmithClient }): McpServer` in `server.ts`, tool list exactly as the spec's tables: read tools `list_flags get_flag find_references stale_report env_diff explain_flag_for_identity risk_scan hygiene_report whats_live list_feature_requests incident_suspects rollout_health experiment_readout list_plans get_plan`; propose tools `propose_create_flag propose_toggle propose_segment_override propose_set_value propose_delete_flag propose_update_flag propose_kill_switch propose_experiment_rollout`; prompts `plan_feature_from_issue wrap_risky_changes cleanup_stale_flags fix_hygiene flag_ops incident_response release_notes experiment_ideation ai_config_variants`.
+- [x] Propose tools validate flag/env/segment names against the snapshot before writing, and return text: `Plan <id> is waiting for approval.` + preview + `Approve it in VS Code (Flagsmith: Pending changes) or run: devkit plan approve <id>`.
+- [x] Tool output is markdown text (tables), concise. Every tool description says whether it changes anything.
+- [x] Test with the SDK's in-memory transport + `Client`: `lists all tools and no apply tool`, `propose_toggle writes a pending plan`, `propose_toggle rejects unknown flag`, `list_flags returns table` (fake snapshot via injected client/cache).
 
 ### Task 6: CLI commands (subagent D, after Tasks 1–4)
 
 **Files:** `packages/cli/src/commands/plan.ts`, `packages/cli/src/commands/review.ts`, register in `index.ts`.
 
-- [ ] `devkit plan list [--status s]`, `plan show <id>`, `plan approve <id> [--yes-production]`, `plan reject <id> [--reason]`. Approve prints per-action results; exit 1 on failure.
-- [ ] `devkit review [--base main] [--fail-on error|warning|info] [--no-model]` prints `renderReviewMarkdown` (or JSON with `--json`). Risk score ≥ 7 counts as error, ≥ 4 warning.
-- [ ] `devkit propose-feature <issue#> | --file <md> [--apply]`. Without a model: prints "No model configured (set DEVKIT_LLM_API_KEY)" and exits 0. `--apply` creates a pending `create_flag` plan and writes skeleton files on new branch `feature/<flag>` via git.
-- [ ] Add a `devkit mcp` alias that starts the MCP server (imports `@flagsmith-devkit/mcp` start function) so one install covers it.
+- [x] `devkit plan list [--status s]`, `plan show <id>`, `plan approve <id> [--yes-production]`, `plan reject <id> [--reason]`. Approve prints per-action results; exit 1 on failure.
+- [x] `devkit review [--base main] [--fail-on error|warning|info] [--no-model]` prints `renderReviewMarkdown` (or JSON with `--json`). Risk score ≥ 7 counts as error, ≥ 4 warning.
+- [x] `devkit propose-feature <issue#> | --file <md> [--apply]`. Without a model: prints "No model configured (set DEVKIT_LLM_API_KEY)" and exits 0. `--apply` creates a pending `create_flag` plan and writes skeleton files on new branch `feature/<flag>` via git.
+- [x] Add a `devkit mcp` alias that starts the MCP server (imports `@flagsmith-devkit/mcp` start function) so one install covers it.
 
 ### Task 7: GitHub Action (subagent E, after Tasks 1–4)
 
 **Files:** `packages/action/src/main.ts` (modify), `packages/action/src/flag-command.ts`, `packages/action/src/feature-issue.ts`, `packages/action/src/stale-cleanup.ts`, `packages/action/action.yml`, `packages/action/test/flag-command.test.ts`, `.github/workflows/devkit-agent.yml`, rebuild `packages/action/dist`.
 
-- [ ] New input `mode`: `check` (default, existing + `reviewChanges` section in the sticky comment) | `flag-command` | `feature-issue` | `stale-cleanup`. Inputs `llm-api-key`, `llm-base-url`, `llm-model`, `use-github-models` (default false).
-- [ ] `parseFlagCommand(body: string): { verb: "approve" | "reject"; flag: string } | null` and `canApprove(association: string): boolean` exported and unit tested.
-- [ ] `flag-command`: on `issue_comment`. Checks association + naming rule; creates flag (dev on); replies. On a PR with a model and same-repo head: fetches the risky file via the GitHub contents API (no checkout of PR code), `wrapWithModel`, commits through the contents API. On an issue whose sticky proposal exists: creates flag and opens a draft PR with skeleton files via the git data API.
-- [ ] `feature-issue`: on `issues: labeled` with the configured label. No model → `core.info` and exit. With model → post proposal comment (sticky marker).
-- [ ] `stale-cleanup`: on schedule. No model → open/update an issue listing stale flags. With model → for each stale flag (max 3), remove the flag branch with the model and open a PR.
-- [ ] Example workflow `devkit-agent.yml` with the four jobs, `permissions` (contents, pull-requests, issues write; models read), and a commented `runs-on: self-hosted` + Ollama variant.
+- [x] New input `mode`: `check` (default, existing + `reviewChanges` section in the sticky comment) | `flag-command` | `feature-issue` | `stale-cleanup`. Inputs `llm-api-key`, `llm-base-url`, `llm-model`, `use-github-models` (default false).
+- [x] `parseFlagCommand(body: string): { verb: "approve" | "reject"; flag: string } | null` and `canApprove(association: string): boolean` exported and unit tested.
+- [x] `flag-command`: on `issue_comment`. Checks association + naming rule; creates flag (dev on); replies. On a PR with a model and same-repo head: fetches the risky file via the GitHub contents API (no checkout of PR code), `wrapWithModel`, commits through the contents API. On an issue whose sticky proposal exists: creates flag and opens a draft PR with skeleton files via the git data API.
+- [x] `feature-issue`: on `issues: labeled` with the configured label. No model → `core.info` and exit. With model → post proposal comment (sticky marker).
+- [x] `stale-cleanup`: on schedule. No model → open/update an issue listing stale flags. With model → for each stale flag (max 3), remove the flag branch with the model and open a PR.
+- [x] Example workflow `devkit-agent.yml` with the four jobs, `permissions` (contents, pull-requests, issues write; models read), and a commented `runs-on: self-hosted` + Ollama variant.
 
 ### Task 8: VS Code (subagent F, after Tasks 1–4)
 
 **Files:** `packages/vscode/src/agent/mcp.ts`, `agent/plans-tree.ts`, `agent/plan-webview.ts`, `agent/feature-requests.ts`, `extension.ts`, `package.json`, `tsup.config.ts` (bundle mcp server as a second entry `dist/mcp.js`).
 
-- [ ] Register `vscode.lm.registerMcpServerDefinitionProvider("flagsmithDevkit.mcp", …)` returning `new vscode.McpStdioServerDefinition("Flagsmith DevKit", process.execPath, [<ext>/dist/mcp.js, "--cwd", ws.root])`; contribute `mcpServerDefinitionProviders`. Guard with `if (vscode.lm?.registerMcpServerDefinitionProvider)` so older VS Code still activates; bump `engines.vscode` to `^1.101.0` and `@types/vscode` accordingly.
-- [ ] Command `flagsmithDevkit.writeMcpConfig`: writes `.vscode/mcp.json` and `.mcp.json` (Claude Code / Cursor format) pointing at `npx devkit-mcp --cwd <root>` or the bundled path.
-- [ ] Plans: watcher on `**/.flagsmith-devkit/plans/*.json` → notification "Agent proposed: <title>" with Review / Approve / Reject. Tree view `flagsmithDevkit.plans` ("Pending changes") in the explorer. Webview shows the markdown preview, evidence and Approve/Reject buttons; approve calls core `applyPlan`, with a modal when `planTouchesProtected` is non-empty; refreshes the store after.
-- [ ] Feature requests: if `github.repo` is configured (or derivable from the git remote), every 5 min use `vscode.authentication.getSession("github", ["repo"], { createIfNone: false })` and `listFeatureRequests`; new issue → notification "Feature request #N: <title>" with "Plan with agent", which opens chat via `workbench.action.chat.open` with query `/mcp.flagsmithDevkit.plan_feature_from_issue` fallback to copying the prompt text `Use the Flagsmith DevKit plan_feature_from_issue prompt for issue #N`. Seen issues stored in `globalState`.
+- [x] Register `vscode.lm.registerMcpServerDefinitionProvider("flagsmithDevkit.mcp", …)` returning `new vscode.McpStdioServerDefinition("Flagsmith DevKit", process.execPath, [<ext>/dist/mcp.js, "--cwd", ws.root])`; contribute `mcpServerDefinitionProviders`. Guard with `if (vscode.lm?.registerMcpServerDefinitionProvider)` so older VS Code still activates; bump `engines.vscode` to `^1.101.0` and `@types/vscode` accordingly.
+- [x] Command `flagsmithDevkit.writeMcpConfig`: writes `.vscode/mcp.json` and `.mcp.json` (Claude Code / Cursor format) pointing at `npx devkit-mcp --cwd <root>` or the bundled path.
+- [x] Plans: watcher on `**/.flagsmith-devkit/plans/*.json` → notification "Agent proposed: <title>" with Review / Approve / Reject. Tree view `flagsmithDevkit.plans` ("Pending changes") in the explorer. Webview shows the markdown preview, evidence and Approve/Reject buttons; approve calls core `applyPlan`, with a modal when `planTouchesProtected` is non-empty; refreshes the store after.
+- [x] Feature requests: if `github.repo` is configured (or derivable from the git remote), every 5 min use `vscode.authentication.getSession("github", ["repo"], { createIfNone: false })` and `listFeatureRequests`; new issue → notification "Feature request #N: <title>" with "Plan with agent", which opens chat via `workbench.action.chat.open` with query `/mcp.flagsmithDevkit.plan_feature_from_issue` fallback to copying the prompt text `Use the Flagsmith DevKit plan_feature_from_issue prompt for issue #N`. Seen issues stored in `globalState`.
 
 ### Task 9: Docs and demo data (controller)
 
-- [ ] `examples/demo-app/flags.experiments.results.json` simulated results (one winner at 0.97, one SRM warning).
-- [ ] Demo metric endpoint script `examples/demo-app/scripts/fake-metrics.mjs` (`{on:{error_rate}, off:{error_rate}}`).
-- [ ] README "Agent" section: setup in VS Code, other MCP clients, approval flow, model options table, self-hosted runner example.
+- [x] `examples/demo-app/flags.experiments.results.json` simulated results (one winner at 0.97, one SRM warning).
+- [x] Demo metric endpoint script `examples/demo-app/scripts/fake-metrics.mjs` (`{on:{error_rate}, off:{error_rate}}`).
+- [x] README "Agent" section: setup in VS Code, other MCP clients, approval flow, model options table, self-hosted runner example.
 - [ ] Finish `docs/agent/TESTING.md`.
 
 ## Execution waves

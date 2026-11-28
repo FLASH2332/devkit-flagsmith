@@ -152,3 +152,15 @@ devkit-flagsmith/
 - In `examples/demo-app`: `pnpm devkit health`, `refs`, `stale` and `diff` print correct output against the seeded data.
 - Press F5 in `packages/vscode` to open the Extension Development Host on demo-app. Typing `'new_chekout'` shows a squiggle, and the quick-fix creates the flag. Hover and CodeLens show per-env state.
 - Open a PR in the repo. `devkit-demo.yml` posts the comment, and the check fails when there's a collision.
+
+## Flag Agent (Track 2, branch `agents`)
+Spec: `docs/superpowers/specs/2026-11-28-flag-agent-mcp-design.md`. Build plan and status: `docs/superpowers/plans/2026-11-28-flag-agent-mcp.md`.
+- [x] Pending plans with human approval (core, CLI, VS Code)
+- [x] MCP server: read tools, propose-only write tools, prompts
+- [x] CLI: `plan`, `review`, `propose-feature`, `mcp`
+- [x] GitHub Action: model-optional review, `/flag approve`, feature issues, stale cleanup
+- [x] VS Code: MCP registration, Pending changes view, feature request notifications
+- [x] Demo data and README
+- [ ] Live testing (`docs/agent/TESTING.md`)
+- [ ] Demo video and submission (Nov 29, 8:00 PM IST)
+- [ ] Follow-up: `@flagsmith` chat participant (`docs/agent/FOLLOWUPS.md`)
