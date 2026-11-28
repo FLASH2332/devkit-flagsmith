@@ -40,11 +40,20 @@ export function envDiffFindings(snapshot: FlagSnapshot, from: string, to: string
     const a = flag.states[from];
     const b = flag.states[to];
     if (a?.enabled && b && !b.enabled) {
+      // Off by default but partly rolled out via segments, e.g. "off in production (25% rollout)".
+      const partial =
+        b.segmentOverrides === 0
+          ? ""
+          : b.rolloutPercent === null
+            ? " (on for targeted segments)"
+            : b.rolloutPercent > 0
+              ? ` (${b.rolloutPercent}% rollout)`
+              : "";
       out.push({
         check: "env-diff",
         severity: "info",
         flag: flag.name,
-        message: `"${flag.name}" is on in ${from} but off in ${to}.`,
+        message: `"${flag.name}" is on in ${from} but off in ${to}${partial}.`,
       });
     }
   }

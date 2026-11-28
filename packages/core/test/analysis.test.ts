@@ -46,3 +46,14 @@ describe("suggestKeys", () => {
     expect(suggestKeys("totally_different", ["new_checkout"])).toEqual([]);
   });
 });
+
+import { envDiffFindings } from "../src/index.js";
+describe("envDiffFindings", () => {
+  it("mentions a partial rollout in the target environment", () => {
+    const snap = structuredClone(SNAPSHOT);
+    const prod = snap.flags.find((f) => f.name === "new_checkout")!.states.production!;
+    Object.assign(prod, { segmentOverrides: 1, rolloutPercent: 25 });
+    const f = envDiffFindings(snap, "staging", "production").find((x) => x.flag === "new_checkout")!;
+    expect(f.message).toBe('"new_checkout" is on in staging but off in production (25% rollout).');
+  });
+});
