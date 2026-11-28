@@ -39,3 +39,15 @@ These are patterns from other feature-flag developer tools, collected for ideas.
 - `GET /api/v1/environments/?project={id}` lists environments, each with an `api_key`.
 - `GET /api/v1/environments/{env_key}/featurestates/` returns per-environment `enabled`, `feature_state_value` and `feature`.
 - `PATCH /api/v1/environments/{env_key}/featurestates/{id}/` toggles a flag.
+
+## Study checks for feature 14 (run against self-hosted Flagsmith 2.295.2, Nov 28)
+
+We tested each question against the local instance with the Flags and Admin APIs, then removed the test data.
+
+| Question | Result | What it means for DevKit |
+|---|---|---|
+| Trait timing: are traits sent in `POST /identities/` applied to the flags returned by that same call? | **Yes.** A user identified with `layer_checkout=button` got the segment override in the same response. A trait set afterwards via `POST /traits/` applied on the next read. | Layer assignment can be a trait sent at identify time; no second round trip is needed. |
+| Which wins: identity override or segment override? | **The identity override.** A segment override said OFF, the identity override said ON, and the user got ON. | QA identity overrides can silently put a user into two experiments, so the collision preview treats identity overrides as outside the layer guarantee. |
+| Identity overrides on "locked" environments (`minimum_change_request_approvals: 1`) | On the open-source / free plan, the Admin API **still accepted** a `PATCH` to the base state (200, and the value changed), and identity overrides changed freely. | Change requests are not a safety net on OSS. DevKit's `toggle` asks for confirmation for `prod*` environments, and the PR guard runs in CI. |
+| Audit log via API (for "changed by whom") | `GET /projects/{id}/audit/` returns an empty list. The free plan sets `audit_log_visibility_days = 0` (`organisations/models.py`, `audit/views.py`). | DevKit reads the audit log when available (SaaS or licensed instances) and otherwise falls back to flag owners and `@flag-owner`. |
+| Segment overrides in feature-state listings | `/environments/{key}/featurestates/` **omits** segment overrides; `/features/featurestates/?environment={id}` includes them, along with identity overrides (which have `identity` set). | The snapshot uses the second endpoint to compute rollout %. |
