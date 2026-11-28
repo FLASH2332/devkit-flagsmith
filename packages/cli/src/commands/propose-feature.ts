@@ -29,7 +29,9 @@ export function safeSkeletonPath(file: string): string | undefined {
   const norm = posix.normalize(p);
   const segments = norm.split("/");
   if (norm === "." || segments.includes("..")) return undefined;
-  if (segments.some((s) => s.toLowerCase() === ".git") || segments[0]!.toLowerCase() === ".github") return undefined;
+  // Windows ignores trailing dots and spaces, so ".git." and ".git " are .git.
+  const names = segments.map((s) => s.replace(/[. ]+$/, "").toLowerCase());
+  if (names.includes(".git") || names[0] === ".github") return undefined;
   return norm;
 }
 
@@ -100,7 +102,10 @@ export function registerProposeFeature(program: Command, ctx: () => Context) {
       const issueNumber = issue?.replace(/^#/, "");
       if (!opts.file && !(issueNumber && /^\d+$/.test(issueNumber))) fail("Give an issue number or --file <md>.");
       const llm = createLlm();
-      if (!llm) return console.log("No model configured (set DEVKIT_LLM_API_KEY)");
+      if (!llm) {
+        const message = "No model configured (set DEVKIT_LLM_API_KEY)";
+        return program.opts<GlobalOptions>().json ? console.error(message) : console.log(message);
+      }
       const c = ctx();
       const json = program.opts<GlobalOptions>().json;
       // Keep stdout valid JSON with --json: progress goes to stderr.
@@ -123,8 +128,8 @@ export function registerProposeFeature(program: Command, ctx: () => Context) {
       const { snapshot, refs } = await c.load();
       const proposal = await proposeFeature(c.ws, snapshot, llm, input);
       if (!proposal) fail("The model returned no usable proposal.");
-      if (json) printJson(proposal);
-      else process.stdout.write(renderFeatureProposal(proposal));
+      if (!json) process.stdout.write(renderFeatureProposal(proposal));
+      else if (!opts.apply) printJson(proposal);
       if (!opts.apply) return;
 
       if (git(c.ws.root, "status", "--porcelain")) fail("Working tree is not clean; commit or stash before --apply.");
@@ -158,6 +163,7 @@ export function registerProposeFeature(program: Command, ctx: () => Context) {
         process.exit(1);
       }
       for (const s of skipped) say(pc.yellow(`skipped ${s}`));
+      if (json) printJson({ ...proposal, planId: plan.id, branch, written, skipped });
       say(`On branch ${branch}. Plan ${plan.id} is waiting for approval: ${pc.bold(`devkit plan approve ${plan.id}`)}`);
     });
 }

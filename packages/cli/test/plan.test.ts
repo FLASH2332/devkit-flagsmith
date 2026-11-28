@@ -101,6 +101,15 @@ describe("plan approve (confirmed)", () => {
   });
 });
 
+describe("plan approve (status)", () => {
+  it("refuses a plan that is not pending, before any protected-env prompt", async () => {
+    save(plan({ status: "applied" }));
+    const { client, calls } = fakeClient();
+    await expect(approvePlan(ws, client, plan().id, {})).rejects.toThrow(/is applied; nothing to do/);
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("plan reject", () => {
   it("rejects a pending plan with a reason", () => {
     save(plan());
@@ -143,7 +152,7 @@ describe("propose-feature helpers", () => {
   it("accepts relative in-repo paths and rejects unsafe ones", () => {
     expect(safeSkeletonPath("src/a/b.ts")).toBe("src/a/b.ts");
     expect(safeSkeletonPath("./src\\b.ts")).toBe("src/b.ts");
-    for (const bad of ["/etc/passwd", "C:\\x.ts", "../x.ts", "a/../../x.ts", ".github/workflows/x.yml", "./.github/x.yml", ".GitHub/workflows/x.yml", ".git/hooks/pre-commit", "./.git/config", "sub/.git/config", ".GIT\\config", ""]) {
+    for (const bad of ["/etc/passwd", "C:\\x.ts", "../x.ts", "a/../../x.ts", ".github/workflows/x.yml", "./.github/x.yml", ".GitHub/workflows/x.yml", ".git/hooks/pre-commit", ".git./config", ".git /config", ".github./x.yml","./.git/config", "sub/.git/config", ".GIT\\config", ""]) {
       expect(safeSkeletonPath(bad), bad).toBeUndefined();
     }
   });

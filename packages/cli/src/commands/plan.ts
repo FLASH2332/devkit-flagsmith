@@ -58,6 +58,7 @@ export async function approvePlan(
 ): Promise<ApproveOutcome> {
   const plan = getPlan(ws, id);
   if (!plan) throw new Error(`No plan ${id}.`);
+  if (plan.status !== "pending") throw new Error(`Plan ${id} is ${plan.status}; nothing to do.`);
   const protectedEnvs = planTouchesProtected(ws, plan);
   if (protectedEnvs.length && !opts.yesProduction) return { kind: "blocked", protectedEnvs };
   return { kind: "done", plan: await applyPlan(ws, client, id, { confirmProtected: !!opts.yesProduction }) };
@@ -76,6 +77,15 @@ export function rejectPlan(ws: Workspace, id: string, reason?: string): Plan {
   if (!plan) throw new Error(`No plan ${id}.`);
   if (plan.status !== "pending") throw new Error(`Plan ${id} is ${plan.status}; only pending plans can be rejected.`);
   return setPlanStatus(ws, id, "rejected", reason ? { error: `Rejected: ${reason}` } : {});
+}
+
+/** Run a command body; known failures (unknown plan, wrong status, API errors) print one line, not a stack. */
+async function orFail<T>(fn: () => T | Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : String(err));
+  }
 }
 
 /** The agent-proposed change queue: list, inspect, approve (apply) or reject. Approving is the human step. */
@@ -110,7 +120,7 @@ export function registerPlan(program: Command, ctx: () => Context) {
     .option("--yes-production", "confirm changes to protected environments")
     .action(async (id: string, opts: { yesProduction?: boolean }) => {
       const c = ctx();
-      const out = await approvePlan(c.ws, c.client, id, opts);
+      const out = await orFail(() => approvePlan(c.ws, c.client, id, opts));
       if (out.kind === "blocked") {
         console.error(pc.red(`Plan ${id} changes protected environment(s): ${out.protectedEnvs.join(", ")}.`));
         console.error(`Review it with \`devkit plan show ${id}\`, then re-run with --yes-production to apply.`);
@@ -127,8 +137,8 @@ export function registerPlan(program: Command, ctx: () => Context) {
     .command("reject <id>")
     .description("Reject a pending plan")
     .option("--reason <text>", "why it was rejected")
-    .action((id: string, opts: { reason?: string }) => {
-      const rejected = rejectPlan(ctx().ws, id, opts.reason);
+    .action(async (id: string, opts: { reason?: string }) => {
+      const rejected = await orFail(() => rejectPlan(ctx().ws, id, opts.reason));
       if (json()) return printJson(rejected);
       console.log(`Plan ${id} rejected.`);
     });
