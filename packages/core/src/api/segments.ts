@@ -13,6 +13,13 @@ export interface SegmentOverrideInput {
   value?: string | number | boolean | null;
 }
 
+/** `/features/featurestates/` takes values as a typed object, not as a bare string or number. */
+function typedValue(v: string | number | boolean | null) {
+  if (typeof v === "boolean") return { type: "bool", boolean_value: v };
+  if (typeof v === "number" && Number.isInteger(v)) return { type: "int", integer_value: v };
+  return { type: "unicode", string_value: v === null ? null : String(v) };
+}
+
 /**
  * Create or update the override of `featureId` for `segmentId` in one environment.
  * Flagsmith models this as a feature-segment (priority holder) plus a feature state pointing at it.
@@ -35,7 +42,7 @@ export async function upsertSegmentOverride(client: FlagsmithClient, input: Segm
   );
   const state = states.find((s) => s.feature_segment === fs!.id);
   const body: Record<string, unknown> = { enabled };
-  if (value !== undefined) body.feature_state_value = value;
+  if (value !== undefined) body.feature_state_value = typedValue(value);
   if (state) {
     await client.request("PATCH", `/features/featurestates/${state.id}/`, body);
   } else {
