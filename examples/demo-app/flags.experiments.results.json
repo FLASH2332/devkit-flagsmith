@@ -1,0 +1,35 @@
+[
+  {
+    "experiment": "checkout_button_test",
+    "flag": "checkout_button",
+    "primaryMetric": "checkout_completed",
+    "updatedAt": "2026-11-28T06:00:00Z",
+    "srmWarning": false,
+    "variants": [
+      { "name": "blue", "users": 4210, "conversions": 506, "winProbability": 0.03, "lift": 0, "ci": [0, 0] },
+      { "name": "green", "users": 4188, "conversions": 591, "winProbability": 0.97, "lift": 0.174, "ci": [0.041, 0.312] }
+    ]
+  },
+  {
+    "experiment": "checkout_pricing_test",
+    "flag": "checkout_pricing",
+    "primaryMetric": "checkout_completed",
+    "updatedAt": "2026-11-28T06:00:00Z",
+    "srmWarning": true,
+    "variants": [
+      { "name": "control", "users": 5120, "conversions": 602, "winProbability": 0.41, "lift": 0, "ci": [0, 0] },
+      { "name": "annual_first", "users": 3310, "conversions": 401, "winProbability": 0.59, "lift": 0.031, "ci": [-0.072, 0.139] }
+    ]
+  },
+  {
+    "experiment": "search_relevance",
+    "flag": "search_v2",
+    "primaryMetric": "search_click_through",
+    "updatedAt": "2026-11-28T06:00:00Z",
+    "srmWarning": false,
+    "variants": [
+      { "name": "control", "users": 1900, "conversions": 703, "winProbability": 0.48, "lift": 0, "ci": [0, 0] },
+      { "name": "v2", "users": 1885, "conversions": 704, "winProbability": 0.52, "lift": 0.006, "ci": [-0.055, 0.067] }
+    ]
+  }
+]
