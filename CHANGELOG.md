@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Changed
+- `devkit watch` exits with code 2 when it trips the kill switch, and refreshes the flag cache. Tested against a local metric endpoint: it disabled the flag once `error_rate` crossed the threshold.
 - `devkit toggle` asks for confirmation (or `--yes`) before changing a `prod*` environment, because Flagsmith's open-source Admin API does not enforce change-request approvals.
 - Feature states now come from `/features/featurestates/`, because `/environments/{key}/featurestates/` leaves out segment overrides.
 - The seed only patches flags whose state differs, so "changed" times stay meaningful.
