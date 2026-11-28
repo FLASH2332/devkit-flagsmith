@@ -1,0 +1,126 @@
+# EXAMPLE: Flagsmith Flag Agent in CI. Copy into your repo and adjust.
+#
+# The Flagsmith API (secret FLAGSMITH_API_URL) must be reachable from the runner. This repo's own
+# Flagsmith is self-hosted on localhost, so here every job skips itself unless FLAGSMITH_ADMIN_KEY
+# is set (see devkit-demo.yml for spinning up a throwaway Flagsmith inside the job instead).
+#
+# A model is optional. Without one: the review posts rule findings, /flag approve creates the flag and
+# tells you to wrap it from your editor, feature-issue does nothing, stale-cleanup opens an issue.
+# With one (any OpenAI-compatible API), set secret DEVKIT_LLM_API_KEY and optionally the vars
+# DEVKIT_LLM_BASE_URL / DEVKIT_LLM_MODEL. Or use GitHub Models with the job's own token:
+#     with:
+#       use-github-models: true
+#     permissions:
+#       models: read
+# Or a local model (Ollama) on a self-hosted runner on the machine that serves it:
+#     runs-on: self-hosted
+#     with:
+#       llm-api-key: ollama            # any non-empty value
+#       llm-base-url: http://localhost:11434/v1
+#       llm-model: llama3.2
+name: Flagsmith Flag Agent (example)
+
+on:
+  pull_request:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [labeled]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  models: read # only used with use-github-models: true
+
+env:
+  FLAGSMITH_ADMIN_KEY: ${{ secrets.FLAGSMITH_ADMIN_KEY }}
+
+jobs:
+  # Flag checks + risk review in one sticky PR comment, ending with /flag approve <name> hints.
+  review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    # runs-on: self-hosted   # Ollama variant
+    steps:
+      - uses: actions/checkout@v5
+        if: env.FLAGSMITH_ADMIN_KEY != ''
+        with:
+          fetch-depth: 0 # the review and experiment guard diff against the PR base
+      - name: Flagsmith DevKit review
+        if: env.FLAGSMITH_ADMIN_KEY != ''
+        uses: ./packages/action
+        with:
+          mode: check
+          working-directory: examples/demo-app
+          flagsmith-api-url: ${{ secrets.FLAGSMITH_API_URL }}
+          flagsmith-admin-key: ${{ secrets.FLAGSMITH_ADMIN_KEY }}
+          llm-api-key: ${{ secrets.DEVKIT_LLM_API_KEY }}
+          llm-base-url: ${{ vars.DEVKIT_LLM_BASE_URL }}
+          llm-model: ${{ vars.DEVKIT_LLM_MODEL }}
+          # use-github-models: true
+          fail-on: error
+
+  # `/flag approve <name>` / `/flag reject <name>` on a PR or a feature issue. Runs on the default
+  # branch checkout; PR code is only read through the API, never checked out or run.
+  flag-command:
+    if: github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/flag ')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        if: env.FLAGSMITH_ADMIN_KEY != ''
+      - name: Flagsmith DevKit /flag command
+        if: env.FLAGSMITH_ADMIN_KEY != ''
+        uses: ./packages/action
+        with:
+          mode: flag-command
+          working-directory: examples/demo-app
+          flagsmith-api-url: ${{ secrets.FLAGSMITH_API_URL }}
+          flagsmith-admin-key: ${{ secrets.FLAGSMITH_ADMIN_KEY }}
+          llm-api-key: ${{ secrets.DEVKIT_LLM_API_KEY }}
+          llm-base-url: ${{ vars.DEVKIT_LLM_BASE_URL }}
+          llm-model: ${{ vars.DEVKIT_LLM_MODEL }}
+          # use-github-models: true
+
+  # Issue labelled `feature`: the model proposes a flag, rollout plan and code skeleton (no model: skipped).
+  feature-issue:
+    if: github.event_name == 'issues' && github.event.label.name == 'feature'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        if: env.FLAGSMITH_ADMIN_KEY != ''
+      - name: Flagsmith DevKit feature proposal
+        if: env.FLAGSMITH_ADMIN_KEY != ''
+        uses: ./packages/action
+        with:
+          mode: feature-issue
+          working-directory: examples/demo-app
+          flagsmith-api-url: ${{ secrets.FLAGSMITH_API_URL }}
+          flagsmith-admin-key: ${{ secrets.FLAGSMITH_ADMIN_KEY }}
+          llm-api-key: ${{ secrets.DEVKIT_LLM_API_KEY }}
+          llm-base-url: ${{ vars.DEVKIT_LLM_BASE_URL }}
+          llm-model: ${{ vars.DEVKIT_LLM_MODEL }}
+          # use-github-models: true
+
+  # Weekly: an issue listing stale flags, or (with a model) up to 3 removal PRs.
+  stale-cleanup:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        if: env.FLAGSMITH_ADMIN_KEY != ''
+      - name: Flagsmith DevKit stale cleanup
+        if: env.FLAGSMITH_ADMIN_KEY != ''
+        uses: ./packages/action
+        with:
+          mode: stale-cleanup
+          working-directory: examples/demo-app
+          flagsmith-api-url: ${{ secrets.FLAGSMITH_API_URL }}
+          flagsmith-admin-key: ${{ secrets.FLAGSMITH_ADMIN_KEY }}
+          llm-api-key: ${{ secrets.DEVKIT_LLM_API_KEY }}
+          llm-base-url: ${{ vars.DEVKIT_LLM_BASE_URL }}
+          llm-model: ${{ vars.DEVKIT_LLM_MODEL }}
+          # use-github-models: true

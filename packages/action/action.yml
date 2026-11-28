@@ -1,11 +1,14 @@
-name: Flagsmith DevKit check
-description: Checks feature flags on every PR (missing keys, unused/stale flags, dependency rules, experiment collisions, env drift) and posts a sticky comment.
+name: Flagsmith DevKit
+description: Flag checks and a risk review on PRs, /flag approve commands, feature-issue proposals and stale-flag cleanup. A model is optional (any OpenAI-compatible API).
 author: Flagsmith DevKit
 branding:
   icon: flag
   color: purple
 
 inputs:
+  mode:
+    description: "check (PR checks + risk review, default) | flag-command (/flag approve|reject comments) | feature-issue (labelled issue proposal) | stale-cleanup (scheduled)"
+    default: check
   working-directory:
     description: Directory containing .flagsmith-devkit.json
     default: "."
@@ -16,7 +19,7 @@ inputs:
     description: Organisation API key (store it as a secret)
     required: true
   base-ref:
-    description: Git ref to compare against for the running-experiment guard. Defaults to the PR base commit (checkout needs fetch-depth 0).
+    description: Git ref to compare against for the running-experiment guard and the risk review. Defaults to the PR base commit (checkout needs fetch-depth 0).
     required: false
   fail-on:
     description: Fail the check on findings at or above this severity (error | warning | info)
@@ -25,8 +28,20 @@ inputs:
     description: Post or update a PR comment with the report
     default: "true"
   github-token:
-    description: Token used to post the PR comment
+    description: Token used for comments, commits, branches and PRs (and for GitHub Models when enabled)
     default: ${{ github.token }}
+  llm-api-key:
+    description: API key for an OpenAI-compatible model (store it as a secret). Without a key (and without use-github-models or DEVKIT_LLM_* env), every mode uses its rule-based path or skips.
+    required: false
+  llm-base-url:
+    description: Base URL of the chat completions API (default https://api.openai.com/v1; e.g. http://localhost:11434/v1 for Ollama on a self-hosted runner)
+    required: false
+  llm-model:
+    description: Model name (default gpt-4o-mini, or openai/gpt-4o-mini with GitHub Models)
+    required: false
+  use-github-models:
+    description: Use GitHub Models with the job's github-token when no llm-api-key is set (needs permissions models read)
+    default: "false"
 
 outputs:
   errors:

@@ -4028,8 +4028,8 @@ var require_util2 = __commonJS({
     function createDeferredPromise() {
       let res;
       let rej;
-      const promise = new Promise((resolve3, reject) => {
-        res = resolve3;
+      const promise = new Promise((resolve4, reject) => {
+        res = resolve4;
         rej = reject;
       });
       return { promise, resolve: res, reject: rej };
@@ -4271,18 +4271,18 @@ var require_webidl = __commonJS({
     webidl.errors.exception = function(message) {
       return new TypeError(`${message.header}: ${message.message}`);
     };
-    webidl.errors.conversionFailed = function(context2) {
-      const plural = context2.types.length === 1 ? "" : " one of";
-      const message = `${context2.argument} could not be converted to${plural}: ${context2.types.join(", ")}.`;
+    webidl.errors.conversionFailed = function(context6) {
+      const plural = context6.types.length === 1 ? "" : " one of";
+      const message = `${context6.argument} could not be converted to${plural}: ${context6.types.join(", ")}.`;
       return webidl.errors.exception({
-        header: context2.prefix,
+        header: context6.prefix,
         message
       });
     };
-    webidl.errors.invalidArgument = function(context2) {
+    webidl.errors.invalidArgument = function(context6) {
       return webidl.errors.exception({
-        header: context2.prefix,
-        message: `"${context2.value}" is an invalid ${context2.type}.`
+        header: context6.prefix,
+        message: `"${context6.value}" is an invalid ${context6.type}.`
       });
     };
     webidl.brandCheck = function(V, I, opts = void 0) {
@@ -5534,8 +5534,8 @@ Content-Type: ${value.type || "application/octet-stream"}\r
                 });
               }
             });
-            const busboyResolve = new Promise((resolve3, reject) => {
-              busboy.on("finish", resolve3);
+            const busboyResolve = new Promise((resolve4, reject) => {
+              busboy.on("finish", resolve4);
               busboy.on("error", (err) => reject(new TypeError(err)));
             });
             if (this.body !== null) for await (const chunk of consumeBody(this[kState].body)) busboy.write(chunk);
@@ -6069,9 +6069,9 @@ var require_dispatcher_base = __commonJS({
       }
       close(callback) {
         if (callback === void 0) {
-          return new Promise((resolve3, reject) => {
+          return new Promise((resolve4, reject) => {
             this.close((err, data) => {
-              return err ? reject(err) : resolve3(data);
+              return err ? reject(err) : resolve4(data);
             });
           });
         }
@@ -6109,12 +6109,12 @@ var require_dispatcher_base = __commonJS({
           err = null;
         }
         if (callback === void 0) {
-          return new Promise((resolve3, reject) => {
+          return new Promise((resolve4, reject) => {
             this.destroy(err, (err2, data) => {
               return err2 ? (
                 /* istanbul ignore next: should never error */
                 reject(err2)
-              ) : resolve3(data);
+              ) : resolve4(data);
             });
           });
         }
@@ -7176,16 +7176,16 @@ var require_client = __commonJS({
         return this[kNeedDrain] < 2;
       }
       async [kClose]() {
-        return new Promise((resolve3) => {
+        return new Promise((resolve4) => {
           if (!this[kSize]) {
-            resolve3(null);
+            resolve4(null);
           } else {
-            this[kClosedResolve] = resolve3;
+            this[kClosedResolve] = resolve4;
           }
         });
       }
       async [kDestroy](err) {
-        return new Promise((resolve3) => {
+        return new Promise((resolve4) => {
           const requests = this[kQueue].splice(this[kPendingIdx]);
           for (let i = 0; i < requests.length; i++) {
             const request2 = requests[i];
@@ -7196,7 +7196,7 @@ var require_client = __commonJS({
               this[kClosedResolve]();
               this[kClosedResolve] = null;
             }
-            resolve3();
+            resolve4();
           };
           if (this[kHTTP2Session] != null) {
             util2.destroy(this[kHTTP2Session], err);
@@ -7776,7 +7776,7 @@ var require_client = __commonJS({
         });
       }
       try {
-        const socket = await new Promise((resolve3, reject) => {
+        const socket = await new Promise((resolve4, reject) => {
           client[kConnector]({
             host,
             hostname,
@@ -7788,7 +7788,7 @@ var require_client = __commonJS({
             if (err) {
               reject(err);
             } else {
-              resolve3(socket2);
+              resolve4(socket2);
             }
           });
         });
@@ -8412,12 +8412,12 @@ upgrade: ${upgrade}\r
           cb();
         }
       }
-      const waitForDrain = () => new Promise((resolve3, reject) => {
+      const waitForDrain = () => new Promise((resolve4, reject) => {
         assert(callback === null);
         if (socket[kError]) {
           reject(socket[kError]);
         } else {
-          callback = resolve3;
+          callback = resolve4;
         }
       });
       if (client[kHTTPConnVersion] === "h2") {
@@ -8763,8 +8763,8 @@ var require_pool_base = __commonJS({
         if (this[kQueue].isEmpty()) {
           return Promise.all(this[kClients].map((c) => c.close()));
         } else {
-          return new Promise((resolve3) => {
-            this[kClosedResolve] = resolve3;
+          return new Promise((resolve4) => {
+            this[kClosedResolve] = resolve4;
           });
         }
       }
@@ -9342,7 +9342,7 @@ var require_readable = __commonJS({
         if (this.closed) {
           return Promise.resolve(null);
         }
-        return new Promise((resolve3, reject) => {
+        return new Promise((resolve4, reject) => {
           const signalListenerCleanup = signal ? util2.addAbortListener(signal, () => {
             this.destroy();
           }) : noop2;
@@ -9351,7 +9351,7 @@ var require_readable = __commonJS({
             if (signal && signal.aborted) {
               reject(signal.reason || Object.assign(new Error("The operation was aborted"), { name: "AbortError" }));
             } else {
-              resolve3(null);
+              resolve4(null);
             }
           }).on("error", noop2).on("data", function(chunk) {
             limit -= chunk.length;
@@ -9373,11 +9373,11 @@ var require_readable = __commonJS({
         throw new TypeError("unusable");
       }
       assert(!stream[kConsume]);
-      return new Promise((resolve3, reject) => {
+      return new Promise((resolve4, reject) => {
         stream[kConsume] = {
           type,
           stream,
-          resolve: resolve3,
+          resolve: resolve4,
           reject,
           length: 0,
           body: []
@@ -9412,12 +9412,12 @@ var require_readable = __commonJS({
       }
     }
     function consumeEnd(consume2) {
-      const { type, body, resolve: resolve3, stream, length } = consume2;
+      const { type, body, resolve: resolve4, stream, length } = consume2;
       try {
         if (type === "text") {
-          resolve3(toUSVString(Buffer.concat(body)));
+          resolve4(toUSVString(Buffer.concat(body)));
         } else if (type === "json") {
-          resolve3(JSON.parse(Buffer.concat(body)));
+          resolve4(JSON.parse(Buffer.concat(body)));
         } else if (type === "arrayBuffer") {
           const dst = new Uint8Array(length);
           let pos = 0;
@@ -9425,12 +9425,12 @@ var require_readable = __commonJS({
             dst.set(buf, pos);
             pos += buf.byteLength;
           }
-          resolve3(dst.buffer);
+          resolve4(dst.buffer);
         } else if (type === "blob") {
           if (!Blob2) {
             Blob2 = require("buffer").Blob;
           }
-          resolve3(new Blob2(body, { type: stream[kContentType] }));
+          resolve4(new Blob2(body, { type: stream[kContentType] }));
         }
         consumeFinish(consume2);
       } catch (err) {
@@ -9614,15 +9614,15 @@ var require_api_request = __commonJS({
         }
         addSignal(this, signal);
       }
-      onConnect(abort, context2) {
+      onConnect(abort, context6) {
         if (!this.callback) {
           throw new RequestAbortedError();
         }
         this.abort = abort;
-        this.context = context2;
+        this.context = context6;
       }
       onHeaders(statusCode, rawHeaders, resume, statusMessage) {
-        const { callback, opaque, abort, context: context2, responseHeaders, highWaterMark } = this;
+        const { callback, opaque, abort, context: context6, responseHeaders, highWaterMark } = this;
         const headers = responseHeaders === "raw" ? util2.parseRawHeaders(rawHeaders) : util2.parseHeaders(rawHeaders);
         if (statusCode < 200) {
           if (this.onInfo) {
@@ -9649,7 +9649,7 @@ var require_api_request = __commonJS({
               trailers: this.trailers,
               opaque,
               body,
-              context: context2
+              context: context6
             });
           }
         }
@@ -9687,9 +9687,9 @@ var require_api_request = __commonJS({
     };
     function request2(opts, callback) {
       if (callback === void 0) {
-        return new Promise((resolve3, reject) => {
+        return new Promise((resolve4, reject) => {
           request2.call(this, opts, (err, data) => {
-            return err ? reject(err) : resolve3(data);
+            return err ? reject(err) : resolve4(data);
           });
         });
       }
@@ -9769,15 +9769,15 @@ var require_api_stream = __commonJS({
         }
         addSignal(this, signal);
       }
-      onConnect(abort, context2) {
+      onConnect(abort, context6) {
         if (!this.callback) {
           throw new RequestAbortedError();
         }
         this.abort = abort;
-        this.context = context2;
+        this.context = context6;
       }
       onHeaders(statusCode, rawHeaders, resume, statusMessage) {
-        const { factory, opaque, context: context2, callback, responseHeaders } = this;
+        const { factory, opaque, context: context6, callback, responseHeaders } = this;
         const headers = responseHeaders === "raw" ? util2.parseRawHeaders(rawHeaders) : util2.parseHeaders(rawHeaders);
         if (statusCode < 200) {
           if (this.onInfo) {
@@ -9805,7 +9805,7 @@ var require_api_stream = __commonJS({
             statusCode,
             headers,
             opaque,
-            context: context2
+            context: context6
           });
           if (!res || typeof res.write !== "function" || typeof res.end !== "function" || typeof res.on !== "function") {
             throw new InvalidReturnValueError("expected Writable");
@@ -9862,9 +9862,9 @@ var require_api_stream = __commonJS({
     };
     function stream(opts, factory, callback) {
       if (callback === void 0) {
-        return new Promise((resolve3, reject) => {
+        return new Promise((resolve4, reject) => {
           stream.call(this, opts, factory, (err, data) => {
-            return err ? reject(err) : resolve3(data);
+            return err ? reject(err) : resolve4(data);
           });
         });
       }
@@ -9997,17 +9997,17 @@ var require_api_pipeline = __commonJS({
         this.res = null;
         addSignal(this, signal);
       }
-      onConnect(abort, context2) {
+      onConnect(abort, context6) {
         const { ret, res } = this;
         assert(!res, "pipeline cannot be retried");
         if (ret.destroyed) {
           throw new RequestAbortedError();
         }
         this.abort = abort;
-        this.context = context2;
+        this.context = context6;
       }
       onHeaders(statusCode, rawHeaders, resume) {
-        const { opaque, handler: handler2, context: context2 } = this;
+        const { opaque, handler: handler2, context: context6 } = this;
         if (statusCode < 200) {
           if (this.onInfo) {
             const headers = this.responseHeaders === "raw" ? util2.parseRawHeaders(rawHeaders) : util2.parseHeaders(rawHeaders);
@@ -10025,7 +10025,7 @@ var require_api_pipeline = __commonJS({
             headers,
             opaque,
             body: this.res,
-            context: context2
+            context: context6
           });
         } catch (err) {
           this.res.on("error", util2.nop);
@@ -10109,7 +10109,7 @@ var require_api_upgrade = __commonJS({
         this.context = null;
         addSignal(this, signal);
       }
-      onConnect(abort, context2) {
+      onConnect(abort, context6) {
         if (!this.callback) {
           throw new RequestAbortedError();
         }
@@ -10120,7 +10120,7 @@ var require_api_upgrade = __commonJS({
         throw new SocketError("bad upgrade", null);
       }
       onUpgrade(statusCode, rawHeaders, socket) {
-        const { callback, opaque, context: context2 } = this;
+        const { callback, opaque, context: context6 } = this;
         assert.strictEqual(statusCode, 101);
         removeSignal(this);
         this.callback = null;
@@ -10129,7 +10129,7 @@ var require_api_upgrade = __commonJS({
           headers,
           socket,
           opaque,
-          context: context2
+          context: context6
         });
       }
       onError(err) {
@@ -10145,9 +10145,9 @@ var require_api_upgrade = __commonJS({
     };
     function upgrade(opts, callback) {
       if (callback === void 0) {
-        return new Promise((resolve3, reject) => {
+        return new Promise((resolve4, reject) => {
           upgrade.call(this, opts, (err, data) => {
-            return err ? reject(err) : resolve3(data);
+            return err ? reject(err) : resolve4(data);
           });
         });
       }
@@ -10197,18 +10197,18 @@ var require_api_connect = __commonJS({
         this.abort = null;
         addSignal(this, signal);
       }
-      onConnect(abort, context2) {
+      onConnect(abort, context6) {
         if (!this.callback) {
           throw new RequestAbortedError();
         }
         this.abort = abort;
-        this.context = context2;
+        this.context = context6;
       }
       onHeaders() {
         throw new SocketError("bad connect", null);
       }
       onUpgrade(statusCode, rawHeaders, socket) {
-        const { callback, opaque, context: context2 } = this;
+        const { callback, opaque, context: context6 } = this;
         removeSignal(this);
         this.callback = null;
         let headers = rawHeaders;
@@ -10220,7 +10220,7 @@ var require_api_connect = __commonJS({
           headers,
           socket,
           opaque,
-          context: context2
+          context: context6
         });
       }
       onError(err) {
@@ -10236,9 +10236,9 @@ var require_api_connect = __commonJS({
     };
     function connect(opts, callback) {
       if (callback === void 0) {
-        return new Promise((resolve3, reject) => {
+        return new Promise((resolve4, reject) => {
           connect.call(this, opts, (err, data) => {
-            return err ? reject(err) : resolve3(data);
+            return err ? reject(err) : resolve4(data);
           });
         });
       }
@@ -13861,7 +13861,7 @@ var require_fetch = __commonJS({
       async function dispatch({ body }) {
         const url = requestCurrentURL(request2);
         const agent = fetchParams.controller.dispatcher;
-        return new Promise((resolve3, reject) => agent.dispatch(
+        return new Promise((resolve4, reject) => agent.dispatch(
           {
             path: url.pathname + url.search,
             origin: url.origin,
@@ -13937,7 +13937,7 @@ var require_fetch = __commonJS({
                   }
                 }
               }
-              resolve3({
+              resolve4({
                 status,
                 statusText,
                 headersList: headers[kHeadersList],
@@ -13980,7 +13980,7 @@ var require_fetch = __commonJS({
                 const val = headersList[n + 1].toString("latin1");
                 headers[kHeadersList].append(key, val);
               }
-              resolve3({
+              resolve4({
                 status,
                 statusText: STATUS_CODES[status],
                 headersList: headers[kHeadersList],
@@ -17334,11 +17334,11 @@ var require_lib = __commonJS({
     };
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -17354,7 +17354,7 @@ var require_lib = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -17440,26 +17440,26 @@ var require_lib = __commonJS({
       }
       readBody() {
         return __awaiter(this, void 0, void 0, function* () {
-          return new Promise((resolve3) => __awaiter(this, void 0, void 0, function* () {
+          return new Promise((resolve4) => __awaiter(this, void 0, void 0, function* () {
             let output = Buffer.alloc(0);
             this.message.on("data", (chunk) => {
               output = Buffer.concat([output, chunk]);
             });
             this.message.on("end", () => {
-              resolve3(output.toString());
+              resolve4(output.toString());
             });
           }));
         });
       }
       readBodyBuffer() {
         return __awaiter(this, void 0, void 0, function* () {
-          return new Promise((resolve3) => __awaiter(this, void 0, void 0, function* () {
+          return new Promise((resolve4) => __awaiter(this, void 0, void 0, function* () {
             const chunks = [];
             this.message.on("data", (chunk) => {
               chunks.push(chunk);
             });
             this.message.on("end", () => {
-              resolve3(Buffer.concat(chunks));
+              resolve4(Buffer.concat(chunks));
             });
           }));
         });
@@ -17598,12 +17598,12 @@ var require_lib = __commonJS({
             throw new Error("Client has already been disposed.");
           }
           const parsedUrl = new URL(requestUrl);
-          let info2 = this._prepareRequest(verb, parsedUrl, headers);
+          let info7 = this._prepareRequest(verb, parsedUrl, headers);
           const maxTries = this._allowRetries && RetryableHttpVerbs.includes(verb) ? this._maxRetries + 1 : 1;
           let numTries = 0;
           let response;
           do {
-            response = yield this.requestRaw(info2, data);
+            response = yield this.requestRaw(info7, data);
             if (response && response.message && response.message.statusCode === HttpCodes.Unauthorized) {
               let authenticationHandler;
               for (const handler2 of this.handlers) {
@@ -17613,7 +17613,7 @@ var require_lib = __commonJS({
                 }
               }
               if (authenticationHandler) {
-                return authenticationHandler.handleAuthentication(this, info2, data);
+                return authenticationHandler.handleAuthentication(this, info7, data);
               } else {
                 return response;
               }
@@ -17636,8 +17636,8 @@ var require_lib = __commonJS({
                   }
                 }
               }
-              info2 = this._prepareRequest(verb, parsedRedirectUrl, headers);
-              response = yield this.requestRaw(info2, data);
+              info7 = this._prepareRequest(verb, parsedRedirectUrl, headers);
+              response = yield this.requestRaw(info7, data);
               redirectsRemaining--;
             }
             if (!response.message.statusCode || !HttpResponseRetryCodes.includes(response.message.statusCode)) {
@@ -17666,19 +17666,19 @@ var require_lib = __commonJS({
        * @param info
        * @param data
        */
-      requestRaw(info2, data) {
+      requestRaw(info7, data) {
         return __awaiter(this, void 0, void 0, function* () {
-          return new Promise((resolve3, reject) => {
+          return new Promise((resolve4, reject) => {
             function callbackForResult(err, res) {
               if (err) {
                 reject(err);
               } else if (!res) {
                 reject(new Error("Unknown error"));
               } else {
-                resolve3(res);
+                resolve4(res);
               }
             }
-            this.requestRawWithCallback(info2, data, callbackForResult);
+            this.requestRawWithCallback(info7, data, callbackForResult);
           });
         });
       }
@@ -17688,12 +17688,12 @@ var require_lib = __commonJS({
        * @param data
        * @param onResult
        */
-      requestRawWithCallback(info2, data, onResult) {
+      requestRawWithCallback(info7, data, onResult) {
         if (typeof data === "string") {
-          if (!info2.options.headers) {
-            info2.options.headers = {};
+          if (!info7.options.headers) {
+            info7.options.headers = {};
           }
-          info2.options.headers["Content-Length"] = Buffer.byteLength(data, "utf8");
+          info7.options.headers["Content-Length"] = Buffer.byteLength(data, "utf8");
         }
         let callbackCalled = false;
         function handleResult2(err, res) {
@@ -17702,7 +17702,7 @@ var require_lib = __commonJS({
             onResult(err, res);
           }
         }
-        const req = info2.httpModule.request(info2.options, (msg) => {
+        const req = info7.httpModule.request(info7.options, (msg) => {
           const res = new HttpClientResponse(msg);
           handleResult2(void 0, res);
         });
@@ -17714,7 +17714,7 @@ var require_lib = __commonJS({
           if (socket) {
             socket.end();
           }
-          handleResult2(new Error(`Request timeout: ${info2.options.path}`));
+          handleResult2(new Error(`Request timeout: ${info7.options.path}`));
         });
         req.on("error", function(err) {
           handleResult2(err);
@@ -17750,27 +17750,27 @@ var require_lib = __commonJS({
         return this._getProxyAgentDispatcher(parsedUrl, proxyUrl);
       }
       _prepareRequest(method, requestUrl, headers) {
-        const info2 = {};
-        info2.parsedUrl = requestUrl;
-        const usingSsl = info2.parsedUrl.protocol === "https:";
-        info2.httpModule = usingSsl ? https : http;
+        const info7 = {};
+        info7.parsedUrl = requestUrl;
+        const usingSsl = info7.parsedUrl.protocol === "https:";
+        info7.httpModule = usingSsl ? https : http;
         const defaultPort = usingSsl ? 443 : 80;
-        info2.options = {};
-        info2.options.host = info2.parsedUrl.hostname;
-        info2.options.port = info2.parsedUrl.port ? parseInt(info2.parsedUrl.port) : defaultPort;
-        info2.options.path = (info2.parsedUrl.pathname || "") + (info2.parsedUrl.search || "");
-        info2.options.method = method;
-        info2.options.headers = this._mergeHeaders(headers);
+        info7.options = {};
+        info7.options.host = info7.parsedUrl.hostname;
+        info7.options.port = info7.parsedUrl.port ? parseInt(info7.parsedUrl.port) : defaultPort;
+        info7.options.path = (info7.parsedUrl.pathname || "") + (info7.parsedUrl.search || "");
+        info7.options.method = method;
+        info7.options.headers = this._mergeHeaders(headers);
         if (this.userAgent != null) {
-          info2.options.headers["user-agent"] = this.userAgent;
+          info7.options.headers["user-agent"] = this.userAgent;
         }
-        info2.options.agent = this._getAgent(info2.parsedUrl);
+        info7.options.agent = this._getAgent(info7.parsedUrl);
         if (this.handlers) {
           for (const handler2 of this.handlers) {
-            handler2.prepareRequest(info2.options);
+            handler2.prepareRequest(info7.options);
           }
         }
-        return info2;
+        return info7;
       }
       _mergeHeaders(headers) {
         if (this.requestOptions && this.requestOptions.headers) {
@@ -17857,12 +17857,12 @@ var require_lib = __commonJS({
         return __awaiter(this, void 0, void 0, function* () {
           retryNumber = Math.min(ExponentialBackoffCeiling, retryNumber);
           const ms = ExponentialBackoffTimeSlice * Math.pow(2, retryNumber);
-          return new Promise((resolve3) => setTimeout(() => resolve3(), ms));
+          return new Promise((resolve4) => setTimeout(() => resolve4(), ms));
         });
       }
       _processResponse(res, options) {
         return __awaiter(this, void 0, void 0, function* () {
-          return new Promise((resolve3, reject) => __awaiter(this, void 0, void 0, function* () {
+          return new Promise((resolve4, reject) => __awaiter(this, void 0, void 0, function* () {
             const statusCode = res.message.statusCode || 0;
             const response = {
               statusCode,
@@ -17870,7 +17870,7 @@ var require_lib = __commonJS({
               headers: {}
             };
             if (statusCode === HttpCodes.NotFound) {
-              resolve3(response);
+              resolve4(response);
             }
             function dateTimeDeserializer(key, value) {
               if (typeof value === "string") {
@@ -17909,7 +17909,7 @@ var require_lib = __commonJS({
               err.result = response.result;
               reject(err);
             } else {
-              resolve3(response);
+              resolve4(response);
             }
           }));
         });
@@ -17926,11 +17926,11 @@ var require_auth = __commonJS({
     "use strict";
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -17946,7 +17946,7 @@ var require_auth = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -18030,11 +18030,11 @@ var require_oidc_utils = __commonJS({
     "use strict";
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -18050,7 +18050,7 @@ var require_oidc_utils = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -18128,11 +18128,11 @@ var require_summary = __commonJS({
     "use strict";
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -18148,7 +18148,7 @@ var require_summary = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -18494,11 +18494,11 @@ var require_io_util = __commonJS({
     };
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -18514,7 +18514,7 @@ var require_io_util = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -18667,11 +18667,11 @@ var require_io = __commonJS({
     };
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -18687,7 +18687,7 @@ var require_io = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -18915,11 +18915,11 @@ var require_toolrunner = __commonJS({
     };
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -18935,7 +18935,7 @@ var require_toolrunner = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -19163,7 +19163,7 @@ var require_toolrunner = __commonJS({
             this.toolPath = path.resolve(process.cwd(), this.options.cwd || process.cwd(), this.toolPath);
           }
           this.toolPath = yield io.which(this.toolPath, true);
-          return new Promise((resolve3, reject) => __awaiter(this, void 0, void 0, function* () {
+          return new Promise((resolve4, reject) => __awaiter(this, void 0, void 0, function* () {
             this._debug(`exec tool: ${this.toolPath}`);
             this._debug("arguments:");
             for (const arg of this.args) {
@@ -19246,7 +19246,7 @@ var require_toolrunner = __commonJS({
               if (error2) {
                 reject(error2);
               } else {
-                resolve3(exitCode);
+                resolve4(exitCode);
               }
             });
             if (this.options.input) {
@@ -19399,11 +19399,11 @@ var require_exec = __commonJS({
     };
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -19419,7 +19419,7 @@ var require_exec = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -19510,11 +19510,11 @@ var require_platform = __commonJS({
     };
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -19530,7 +19530,7 @@ var require_platform = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -19629,11 +19629,11 @@ var require_core = __commonJS({
     };
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -19649,7 +19649,7 @@ var require_core = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -19677,10 +19677,10 @@ var require_core = __commonJS({
       (0, command_1.issueCommand)("set-env", { name }, convertedVal);
     }
     exports2.exportVariable = exportVariable;
-    function setSecret2(secret) {
+    function setSecret3(secret) {
       (0, command_1.issueCommand)("add-mask", {}, secret);
     }
-    exports2.setSecret = setSecret2;
+    exports2.setSecret = setSecret3;
     function addPath(inputPath) {
       const filePath = process.env["GITHUB_PATH"] || "";
       if (filePath) {
@@ -19691,7 +19691,7 @@ var require_core = __commonJS({
       process.env["PATH"] = `${inputPath}${path.delimiter}${process.env["PATH"]}`;
     }
     exports2.addPath = addPath;
-    function getInput2(name, options) {
+    function getInput4(name, options) {
       const val = process.env[`INPUT_${name.replace(/ /g, "_").toUpperCase()}`] || "";
       if (options && options.required && !val) {
         throw new Error(`Input required and not supplied: ${name}`);
@@ -19701,9 +19701,9 @@ var require_core = __commonJS({
       }
       return val.trim();
     }
-    exports2.getInput = getInput2;
+    exports2.getInput = getInput4;
     function getMultilineInput(name, options) {
-      const inputs = getInput2(name, options).split("\n").filter((x) => x !== "");
+      const inputs = getInput4(name, options).split("\n").filter((x) => x !== "");
       if (options && options.trimWhitespace === false) {
         return inputs;
       }
@@ -19713,7 +19713,7 @@ var require_core = __commonJS({
     function getBooleanInput2(name, options) {
       const trueValue = ["true", "True", "TRUE"];
       const falseValue = ["false", "False", "FALSE"];
-      const val = getInput2(name, options);
+      const val = getInput4(name, options);
       if (trueValue.includes(val))
         return true;
       if (falseValue.includes(val))
@@ -19752,18 +19752,18 @@ Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
       (0, command_1.issueCommand)("error", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
     exports2.error = error2;
-    function warning2(message, properties = {}) {
+    function warning3(message, properties = {}) {
       (0, command_1.issueCommand)("warning", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
-    exports2.warning = warning2;
+    exports2.warning = warning3;
     function notice2(message, properties = {}) {
       (0, command_1.issueCommand)("notice", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
     exports2.notice = notice2;
-    function info2(message) {
+    function info7(message) {
       process.stdout.write(message + os.EOL);
     }
-    exports2.info = info2;
+    exports2.info = info7;
     function startGroup(name) {
       (0, command_1.issue)("group", name);
     }
@@ -19917,11 +19917,11 @@ var require_utils3 = __commonJS({
     };
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
-        return value instanceof P ? value : new P(function(resolve3) {
-          resolve3(value);
+        return value instanceof P ? value : new P(function(resolve4) {
+          resolve4(value);
         });
       }
-      return new (P || (P = Promise))(function(resolve3, reject) {
+      return new (P || (P = Promise))(function(resolve4, reject) {
         function fulfilled(value) {
           try {
             step(generator.next(value));
@@ -19937,7 +19937,7 @@ var require_utils3 = __commonJS({
           }
         }
         function step(result) {
-          result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+          result.done ? resolve4(result.value) : adopt(result.value).then(fulfilled, rejected);
         }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
       });
@@ -20359,8 +20359,8 @@ function isDefined(value) {
 function isKeyOperator(operator) {
   return operator === ";" || operator === "&" || operator === "?";
 }
-function getValues(context2, operator, key, modifier) {
-  var value = context2[key], result = [];
+function getValues(context6, operator, key, modifier) {
+  var value = context6[key], result = [];
   if (isDefined(value) && value !== "") {
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
       value = value.toString();
@@ -20424,7 +20424,7 @@ function parseUrl(template) {
     expand: expand.bind(null, template)
   };
 }
-function expand(template, context2) {
+function expand(template, context6) {
   var operators = ["+", "#", ".", "/", ";", "?", "&"];
   template = template.replace(
     /\{([^\{\}]+)\}|([^\{\}]+)/g,
@@ -20438,7 +20438,7 @@ function expand(template, context2) {
         }
         expression.split(/,/g).forEach(function(variable) {
           var tmp = /([^:\*]*)(?::(\d+)|(\*))?/.exec(variable);
-          values.push(getValues(context2, operator, tmp[1], tmp[2] || tmp[3]));
+          values.push(getValues(context6, operator, tmp[1], tmp[2] || tmp[3]));
         });
         if (operator && operator !== "+") {
           var separator = ",";
@@ -23311,15 +23311,15 @@ var init_endpoints = __esm({
 });
 
 // ../../node_modules/.pnpm/@octokit+plugin-rest-endpoi_d26224e985b22bcc9d7d5e67fe7f2006/node_modules/@octokit/plugin-rest-endpoint-methods/dist-src/endpoints-to-methods.js
-function endpointsToMethods(octokit) {
+function endpointsToMethods(octokit2) {
   const newMethods = {};
   for (const scope of endpointMethodsMap.keys()) {
-    newMethods[scope] = new Proxy({ octokit, scope, cache: {} }, handler);
+    newMethods[scope] = new Proxy({ octokit: octokit2, scope, cache: {} }, handler);
   }
   return newMethods;
 }
-function decorate(octokit, scope, methodName, defaults, decorations) {
-  const requestWithDefaults = octokit.request.defaults(defaults);
+function decorate(octokit2, scope, methodName, defaults, decorations) {
+  const requestWithDefaults = octokit2.request.defaults(defaults);
   function withDecorations(...args) {
     let options = requestWithDefaults.endpoint.merge(...args);
     if (decorations.mapToData) {
@@ -23331,12 +23331,12 @@ function decorate(octokit, scope, methodName, defaults, decorations) {
     }
     if (decorations.renamed) {
       const [newScope, newMethodName] = decorations.renamed;
-      octokit.log.warn(
+      octokit2.log.warn(
         `octokit.${scope}.${methodName}() has been renamed to octokit.${newScope}.${newMethodName}()`
       );
     }
     if (decorations.deprecated) {
-      octokit.log.warn(decorations.deprecated);
+      octokit2.log.warn(decorations.deprecated);
     }
     if (decorations.renamedParameters) {
       const options2 = requestWithDefaults.endpoint.merge(...args);
@@ -23344,7 +23344,7 @@ function decorate(octokit, scope, methodName, defaults, decorations) {
         decorations.renamedParameters
       )) {
         if (name in options2) {
-          octokit.log.warn(
+          octokit2.log.warn(
             `"${name}" parameter is deprecated for "octokit.${scope}.${methodName}()". Use "${alias}" instead`
           );
           if (!(alias in options2)) {
@@ -23414,7 +23414,7 @@ var init_endpoints_to_methods = __esm({
       set(target, methodName, value) {
         return target.cache[methodName] = value;
       },
-      get({ octokit, scope, cache }, methodName) {
+      get({ octokit: octokit2, scope, cache }, methodName) {
         if (cache[methodName]) {
           return cache[methodName];
         }
@@ -23425,14 +23425,14 @@ var init_endpoints_to_methods = __esm({
         const { endpointDefaults, decorations } = method;
         if (decorations) {
           cache[methodName] = decorate(
-            octokit,
+            octokit2,
             scope,
             methodName,
             endpointDefaults,
             decorations
           );
         } else {
-          cache[methodName] = octokit.request.defaults(endpointDefaults);
+          cache[methodName] = octokit2.request.defaults(endpointDefaults);
         }
         return cache[methodName];
       }
@@ -23446,14 +23446,14 @@ __export(dist_src_exports, {
   legacyRestEndpointMethods: () => legacyRestEndpointMethods,
   restEndpointMethods: () => restEndpointMethods
 });
-function restEndpointMethods(octokit) {
-  const api = endpointsToMethods(octokit);
+function restEndpointMethods(octokit2) {
+  const api = endpointsToMethods(octokit2);
   return {
     rest: api
   };
 }
-function legacyRestEndpointMethods(octokit) {
-  const api = endpointsToMethods(octokit);
+function legacyRestEndpointMethods(octokit2) {
+  const api = endpointsToMethods(octokit2);
   return {
     ...api,
     rest: api
@@ -23505,9 +23505,9 @@ function normalizePaginatedListResponse(response) {
   response.data.total_count = totalCount;
   return response;
 }
-function iterator(octokit, route, parameters) {
-  const options = typeof route === "function" ? route.endpoint(parameters) : octokit.request.endpoint(route, parameters);
-  const requestMethod = typeof route === "function" ? route : octokit.request;
+function iterator(octokit2, route, parameters) {
+  const options = typeof route === "function" ? route.endpoint(parameters) : octokit2.request.endpoint(route, parameters);
+  const requestMethod = typeof route === "function" ? route : octokit2.request;
   const method = options.method;
   const headers = options.headers;
   let url = options.url;
@@ -23539,19 +23539,19 @@ function iterator(octokit, route, parameters) {
     })
   };
 }
-function paginate(octokit, route, parameters, mapFn) {
+function paginate(octokit2, route, parameters, mapFn) {
   if (typeof parameters === "function") {
     mapFn = parameters;
     parameters = void 0;
   }
   return gather(
-    octokit,
+    octokit2,
     [],
-    iterator(octokit, route, parameters)[Symbol.asyncIterator](),
+    iterator(octokit2, route, parameters)[Symbol.asyncIterator](),
     mapFn
   );
 }
-function gather(octokit, results, iterator2, mapFn) {
+function gather(octokit2, results, iterator2, mapFn) {
   return iterator2.next().then((result) => {
     if (result.done) {
       return results;
@@ -23566,7 +23566,7 @@ function gather(octokit, results, iterator2, mapFn) {
     if (earlyExit) {
       return results;
     }
-    return gather(octokit, results, iterator2, mapFn);
+    return gather(octokit2, results, iterator2, mapFn);
   });
 }
 function isPaginatingEndpoint(arg) {
@@ -23576,10 +23576,10 @@ function isPaginatingEndpoint(arg) {
     return false;
   }
 }
-function paginateRest(octokit) {
+function paginateRest(octokit2) {
   return {
-    paginate: Object.assign(paginate.bind(null, octokit), {
-      iterator: iterator.bind(null, octokit)
+    paginate: Object.assign(paginate.bind(null, octokit2), {
+      iterator: iterator.bind(null, octokit2)
     })
   };
 }
@@ -23927,11 +23927,11 @@ var require_github = __commonJS({
     var Context = __importStar(require_context());
     var utils_1 = require_utils4();
     exports2.context = new Context.Context();
-    function getOctokit2(token, options, ...additionalPlugins) {
+    function getOctokit3(token, options, ...additionalPlugins) {
       const GitHubWithPlugins = utils_1.GitHub.plugin(...additionalPlugins);
       return new GitHubWithPlugins((0, utils_1.getOctokitOptions)(token, options));
     }
-    exports2.getOctokit = getOctokit2;
+    exports2.getOctokit = getOctokit3;
   }
 });
 
@@ -25580,12 +25580,12 @@ var require_log = __commonJS({
       if (logLevel === "debug")
         console.log(...messages);
     }
-    function warn(logLevel, warning2) {
+    function warn(logLevel, warning3) {
       if (logLevel === "debug" || logLevel === "warn") {
         if (typeof node_process.emitWarning === "function")
-          node_process.emitWarning(warning2);
+          node_process.emitWarning(warning3);
         else
-          console.warn(warning2);
+          console.warn(warning3);
       }
     }
     exports2.debug = debug;
@@ -29055,9 +29055,9 @@ var require_composer = __commonJS({
         this.prelude = [];
         this.errors = [];
         this.warnings = [];
-        this.onError = (source, code, message, warning2) => {
+        this.onError = (source, code, message, warning3) => {
           const pos = getErrorPos(source);
-          if (warning2)
+          if (warning3)
             this.warnings.push(new errors.YAMLWarning(pos, code, message));
           else
             this.errors.push(new errors.YAMLParseError(pos, code, message));
@@ -29130,10 +29130,10 @@ ${cb}` : comment;
           console.dir(token, { depth: null });
         switch (token.type) {
           case "directive":
-            this.directives.add(token.source, (offset, message, warning2) => {
+            this.directives.add(token.source, (offset, message, warning3) => {
               const pos = getErrorPos(token);
               pos[0] += offset;
-              this.onError(pos, "BAD_DIRECTIVE", message, warning2);
+              this.onError(pos, "BAD_DIRECTIVE", message, warning3);
             });
             this.prelude.push(token.source);
             this.atDirectives = true;
@@ -29240,15 +29240,15 @@ var require_cst_scalar = __commonJS({
       }
       return null;
     }
-    function createScalarToken(value, context2) {
-      const { implicitKey = false, indent, inFlow = false, offset = -1, type = "PLAIN" } = context2;
+    function createScalarToken(value, context6) {
+      const { implicitKey = false, indent, inFlow = false, offset = -1, type = "PLAIN" } = context6;
       const source = stringifyString.stringifyString({ type, value }, {
         implicitKey,
         indent: indent > 0 ? " ".repeat(indent) : "",
         inFlow,
         options: { blockQuote: true, lineWidth: -1 }
       });
-      const end = context2.end ?? [
+      const end = context6.end ?? [
         { type: "newline", offset: -1, indent, source: "\n" }
       ];
       switch (source[0]) {
@@ -29272,8 +29272,8 @@ var require_cst_scalar = __commonJS({
           return { type: "scalar", offset, indent, source, end };
       }
     }
-    function setScalarValue(token, value, context2 = {}) {
-      let { afterKey = false, implicitKey = false, inFlow = false, type } = context2;
+    function setScalarValue(token, value, context6 = {}) {
+      let { afterKey = false, implicitKey = false, inFlow = false, type } = context6;
       let indent = "indent" in token ? token.indent : null;
       if (afterKey && typeof indent === "number")
         indent += 2;
@@ -31175,7 +31175,7 @@ var require_public_api = __commonJS({
       const doc = parseDocument(src, options);
       if (!doc)
         return null;
-      doc.warnings.forEach((warning2) => log.warn(doc.options.logLevel, warning2));
+      doc.warnings.forEach((warning3) => log.warn(doc.options.logLevel, warning3));
       if (doc.errors.length > 0) {
         if (doc.options.logLevel !== "silent")
           throw doc.errors[0];
@@ -33655,14 +33655,14 @@ var require_parse3 = __commonJS({
       };
       if (opts.fastpaths !== false && !/(^[*!]|[/()[\]{}"])/.test(input)) {
         let backslashes = false;
-        let output = input.replace(REGEX_SPECIAL_CHARS_BACKREF, (m, esc2, chars, first, rest, index) => {
+        let output = input.replace(REGEX_SPECIAL_CHARS_BACKREF, (m, esc3, chars, first, rest, index) => {
           if (first === "\\") {
             backslashes = true;
             return m;
           }
           if (first === "?") {
-            if (esc2) {
-              return esc2 + first + (rest ? QMARK.repeat(rest.length) : "");
+            if (esc3) {
+              return esc3 + first + (rest ? QMARK.repeat(rest.length) : "");
             }
             if (index === 0) {
               return qmarkNoDot + (rest ? QMARK.repeat(rest.length) : "");
@@ -33673,12 +33673,12 @@ var require_parse3 = __commonJS({
             return DOT_LITERAL.repeat(chars.length);
           }
           if (first === "*") {
-            if (esc2) {
-              return esc2 + first + (rest ? star : "");
+            if (esc3) {
+              return esc3 + first + (rest ? star : "");
             }
             return star;
           }
-          return esc2 ? m : `\\${m}`;
+          return esc3 ? m : `\\${m}`;
         });
         if (backslashes === true) {
           if (opts.unescape === true) {
@@ -34695,15 +34695,15 @@ var require_pattern = __commonJS({
     exports2.removeDuplicateSlashes = removeDuplicateSlashes;
     function partitionAbsoluteAndRelative(patterns) {
       const absolute = [];
-      const relative3 = [];
+      const relative4 = [];
       for (const pattern of patterns) {
         if (isAbsolute(pattern)) {
           absolute.push(pattern);
         } else {
-          relative3.push(pattern);
+          relative4.push(pattern);
         }
       }
-      return [absolute, relative3];
+      return [absolute, relative4];
     }
     exports2.partitionAbsoluteAndRelative = partitionAbsoluteAndRelative;
     function isAbsolute(pattern) {
@@ -35564,11 +35564,11 @@ var require_queue = __commonJS({
   "../../node_modules/.pnpm/fastq@1.20.3/node_modules/fastq/queue.js"(exports2, module2) {
     "use strict";
     var reusify = require_reusify();
-    function fastqueue(context2, worker, _concurrency) {
-      if (typeof context2 === "function") {
+    function fastqueue(context6, worker, _concurrency) {
+      if (typeof context6 === "function") {
         _concurrency = worker;
-        worker = context2;
-        context2 = null;
+        worker = context6;
+        context6 = null;
       }
       if (!(_concurrency >= 1)) {
         throw new Error("fastqueue concurrency must be equal to or greater than 1");
@@ -35653,7 +35653,7 @@ var require_queue = __commonJS({
       }
       function push(value, done) {
         var current = cache.get();
-        current.context = context2;
+        current.context = context6;
         current.release = release;
         current.value = value;
         current.callback = done || noop2;
@@ -35669,12 +35669,12 @@ var require_queue = __commonJS({
           }
         } else {
           _running++;
-          worker.call(context2, current.value, current.worked);
+          worker.call(context6, current.value, current.worked);
         }
       }
       function unshift(value, done) {
         var current = cache.get();
-        current.context = context2;
+        current.context = context6;
         current.release = release;
         current.value = value;
         current.callback = done || noop2;
@@ -35690,7 +35690,7 @@ var require_queue = __commonJS({
           }
         } else {
           _running++;
-          worker.call(context2, current.value, current.worked);
+          worker.call(context6, current.value, current.worked);
         }
       }
       function release(holder) {
@@ -35705,7 +35705,7 @@ var require_queue = __commonJS({
             }
             queueHead = next.next;
             next.next = null;
-            worker.call(context2, next.value, next.worked);
+            worker.call(context6, next.value, next.worked);
             if (queueTail === null) {
               self.empty();
             }
@@ -35736,7 +35736,7 @@ var require_queue = __commonJS({
           var callback = current.callback;
           var errorHandler2 = current.errorHandler;
           var val = current.value;
-          var context3 = current.context;
+          var context7 = current.context;
           current.value = null;
           current.callback = noop2;
           current.errorHandler = null;
@@ -35744,7 +35744,7 @@ var require_queue = __commonJS({
           if (errorHandler2) {
             errorHandler2(new Error("abort"), val);
           }
-          callback.call(context3, new Error("abort"));
+          callback.call(context7, new Error("abort"));
           cache.release(current);
           current = next;
         }
@@ -35777,18 +35777,18 @@ var require_queue = __commonJS({
         self.release(self);
       };
     }
-    function queueAsPromised(context2, worker, _concurrency) {
-      if (typeof context2 === "function") {
+    function queueAsPromised(context6, worker, _concurrency) {
+      if (typeof context6 === "function") {
         _concurrency = worker;
-        worker = context2;
-        context2 = null;
+        worker = context6;
+        context6 = null;
       }
       function asyncWrapper(arg, cb) {
         worker.call(this, arg).then(function(res) {
           cb(null, res);
         }, cb);
       }
-      var queue = fastqueue(context2, asyncWrapper, _concurrency);
+      var queue = fastqueue(context6, asyncWrapper, _concurrency);
       var pushCb = queue.push;
       var unshiftCb = queue.unshift;
       queue.push = push;
@@ -35796,41 +35796,41 @@ var require_queue = __commonJS({
       queue.drained = drained;
       return queue;
       function push(value) {
-        var p = new Promise(function(resolve3, reject) {
+        var p = new Promise(function(resolve4, reject) {
           pushCb(value, function(err, result) {
             if (err) {
               reject(err);
               return;
             }
-            resolve3(result);
+            resolve4(result);
           });
         });
         p.catch(noop2);
         return p;
       }
       function unshift(value) {
-        var p = new Promise(function(resolve3, reject) {
+        var p = new Promise(function(resolve4, reject) {
           unshiftCb(value, function(err, result) {
             if (err) {
               reject(err);
               return;
             }
-            resolve3(result);
+            resolve4(result);
           });
         });
         p.catch(noop2);
         return p;
       }
       function drained() {
-        var p = new Promise(function(resolve3) {
+        var p = new Promise(function(resolve4) {
           process.nextTick(function() {
             if (queue.idle()) {
-              resolve3();
+              resolve4();
             } else {
               var previousDrain = queue.drain;
               queue.drain = function() {
                 if (typeof previousDrain === "function") previousDrain();
-                resolve3();
+                resolve4();
                 queue.drain = previousDrain;
               };
             }
@@ -36316,9 +36316,9 @@ var require_stream3 = __commonJS({
         });
       }
       _getStat(filepath) {
-        return new Promise((resolve3, reject) => {
+        return new Promise((resolve4, reject) => {
           this._stat(filepath, this._fsStatSettings, (error2, stats) => {
-            return error2 === null ? resolve3(stats) : reject(error2);
+            return error2 === null ? resolve4(stats) : reject(error2);
           });
         });
       }
@@ -36342,10 +36342,10 @@ var require_async5 = __commonJS({
         this._readerStream = new stream_1.default(this._settings);
       }
       dynamic(root, options) {
-        return new Promise((resolve3, reject) => {
+        return new Promise((resolve4, reject) => {
           this._walkAsync(root, options, (error2, entries) => {
             if (error2 === null) {
-              resolve3(entries);
+              resolve4(entries);
             } else {
               reject(error2);
             }
@@ -36355,10 +36355,10 @@ var require_async5 = __commonJS({
       async static(patterns, options) {
         const entries = [];
         const stream = this._readerStream.static(patterns, options);
-        return new Promise((resolve3, reject) => {
+        return new Promise((resolve4, reject) => {
           stream.once("error", reject);
           stream.on("data", (entry) => entries.push(entry));
-          stream.once("end", () => resolve3(entries));
+          stream.once("end", () => resolve4(entries));
         });
       }
     };
@@ -36427,7 +36427,7 @@ var require_partial = __commonJS({
       match(filepath) {
         const parts = filepath.split("/");
         const levels = parts.length;
-        const patterns = this._storage.filter((info2) => !info2.complete || info2.segments.length > levels);
+        const patterns = this._storage.filter((info7) => !info7.complete || info7.segments.length > levels);
         for (const pattern of patterns) {
           const section = pattern.sections[0];
           if (!pattern.complete && levels > section.length) {
@@ -37016,9 +37016,9 @@ var require_out4 = __commonJS({
 });
 
 // src/main.ts
-var import_node_path6 = require("path");
-var core = __toESM(require_core());
-var github = __toESM(require_github());
+var import_node_path10 = require("path");
+var core6 = __toESM(require_core());
+var github5 = __toESM(require_github());
 
 // ../core/src/api/client.ts
 var FlagsmithApiError = class extends Error {
@@ -37195,6 +37195,16 @@ async function fetchSnapshot(client, projectId, envFilter) {
     })
   );
   return { fetchedAt: (/* @__PURE__ */ new Date()).toISOString(), projectId, environments, flags };
+}
+async function createFlag(client, projectId, name, description = "Created by Flagsmith DevKit") {
+  return client.request("POST", `/projects/${projectId}/features/`, {
+    name,
+    description,
+    default_enabled: false
+  });
+}
+async function setFlagEnabled(client, envKey, featureStateId, enabled) {
+  return client.request("PATCH", `/environments/${envKey}/featurestates/${featureStateId}/`, { enabled });
 }
 
 // ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/external.js
@@ -41273,7 +41283,26 @@ var DevkitConfigSchema = external_exports.object({
   expiry: external_exports.object({ warnDays: external_exports.number().int().nonnegative().default(7) }).default({}),
   ownership: external_exports.object({ required: external_exports.boolean().default(false) }).default({}),
   cache: external_exports.object({ ttlSeconds: external_exports.number().int().nonnegative().default(30) }).default({}),
-  watch: external_exports.object({ intervalSeconds: external_exports.number().int().positive().default(15) }).default({})
+  watch: external_exports.object({ intervalSeconds: external_exports.number().int().positive().default(15) }).default({}),
+  /** Applying an agent plan that touches one of these needs an extra confirmation. */
+  protectedEnvironments: external_exports.array(external_exports.string()).default(["production"]),
+  /** Team flag conventions, checked by the agent's hygiene report. */
+  conventions: external_exports.object({
+    namePattern: external_exports.string().default("^[a-z][a-z0-9_]*$"),
+    requireDescription: external_exports.boolean().default(true),
+    requireOwner: external_exports.boolean().default(false),
+    maxAgeDays: external_exports.number().int().positive().optional()
+  }).default({}),
+  /** Paths the risk scan treats as sensitive. */
+  risk: external_exports.object({
+    sensitivePaths: external_exports.array(external_exports.string()).default(["**/payment*/**", "**/billing/**", "**/auth/**", "**/*migration*/**", "**/pricing/**", "**/checkout/**"])
+  }).default({}),
+  github: external_exports.object({
+    /** owner/name; derived from the git remote when unset. */
+    repo: external_exports.string().optional(),
+    featureLabel: external_exports.string().default("feature")
+  }).default({}),
+  experimentResults: external_exports.object({ file: external_exports.string().default("flags.experiments.results.json") }).default({})
 });
 var DepsFileSchema = external_exports.object({
   rules: external_exports.array(
@@ -42021,6 +42050,409 @@ async function runChecks(ws, snapshot, refs, opts = {}) {
 var import_node_fs4 = require("fs");
 var import_node_path5 = require("path");
 
+// ../core/src/plans/store.ts
+var import_node_crypto = require("crypto");
+var import_node_fs5 = require("fs");
+var import_node_path6 = require("path");
+
+// ../core/src/llm/client.ts
+var DEFAULT_LLM_BASE_URL = "https://api.openai.com/v1";
+var DEFAULT_LLM_MODEL = "gpt-4o-mini";
+var GITHUB_MODELS_BASE_URL = "https://models.github.ai/inference";
+function llmConfigFromEnv(env = process.env) {
+  const apiKey = env.DEVKIT_LLM_API_KEY?.trim();
+  if (!apiKey) return null;
+  return {
+    apiKey,
+    baseUrl: (env.DEVKIT_LLM_BASE_URL?.trim() || DEFAULT_LLM_BASE_URL).replace(/\/+$/, ""),
+    model: env.DEVKIT_LLM_MODEL?.trim() || DEFAULT_LLM_MODEL
+  };
+}
+function extractJson(text) {
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
+  const candidate = (fenced ? fenced[1] : text).trim();
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    const start = candidate.indexOf("{");
+    const end = candidate.lastIndexOf("}");
+    if (start >= 0 && end > start) return JSON.parse(candidate.slice(start, end + 1));
+    throw new Error("no JSON object in reply");
+  }
+}
+var LlmClient = class {
+  constructor(config, fetchImpl = fetch) {
+    this.config = config;
+    this.fetchImpl = fetchImpl;
+  }
+  config;
+  fetchImpl;
+  /** Last failure reason, for "model skipped because ..." messages. */
+  lastError;
+  /**
+   * Ask for a JSON reply and validate it. Returns null on any failure (network, HTTP error,
+   * bad JSON, schema mismatch) so callers fall back to their rule-based result.
+   */
+  async completeJson(system, user, schema, opts = {}) {
+    this.lastError = void 0;
+    try {
+      const res = await this.fetchImpl(`${this.config.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${this.config.apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: this.config.model,
+          temperature: 0.2,
+          max_tokens: opts.maxTokens ?? 2e3,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: `${system}
+Reply with a single JSON object only.` },
+            { role: "user", content: user }
+          ]
+        })
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`model API returned ${res.status}: ${text.slice(0, 200)}`);
+      const content = JSON.parse(text).choices?.[0]?.message?.content;
+      if (!content) throw new Error("empty model reply");
+      const parsed = schema.safeParse(extractJson(content));
+      if (!parsed.success) throw new Error(`model reply did not match the expected shape: ${parsed.error.issues[0]?.message}`);
+      return parsed.data;
+    } catch (err) {
+      this.lastError = err.message;
+      return null;
+    }
+  }
+};
+function createLlm(env = process.env, fetchImpl) {
+  const cfg = llmConfigFromEnv(env);
+  return cfg ? new LlmClient(cfg, fetchImpl) : null;
+}
+
+// ../core/src/agent/explain.ts
+var import_node_crypto2 = require("crypto");
+
+// ../core/src/agent/hygiene.ts
+function hygieneReport(snapshot, ws, opts = {}) {
+  const c = ws.config.conventions;
+  const now = opts.now ?? /* @__PURE__ */ new Date();
+  const out = [];
+  let pattern;
+  try {
+    pattern = new RegExp(c.namePattern);
+  } catch {
+    out.push({ check: "hygiene", severity: "warning", message: `conventions.namePattern "${c.namePattern}" is not a valid regular expression; naming was not checked.` });
+  }
+  for (const f of snapshot.flags) {
+    if (f.archived || opts.flags && !opts.flags.includes(f.name)) continue;
+    const add = (severity, message) => out.push({ check: "hygiene", severity, flag: f.name, message });
+    if (pattern && !pattern.test(f.name)) add("warning", `\`${f.name}\` does not match the naming convention ${c.namePattern}.`);
+    if (c.requireDescription && !f.description.trim()) add("warning", `\`${f.name}\` has no description.`);
+    if (c.requireOwner && f.owners.length === 0) add("warning", `\`${f.name}\` has no owner.`);
+    if (c.maxAgeDays !== void 0) {
+      const age = ageInDays(f.createdDate, now);
+      if (age > c.maxAgeDays) add("info", `\`${f.name}\` is ${age} days old (limit ${c.maxAgeDays}); consider removing it.`);
+    }
+  }
+  return out;
+}
+
+// ../core/src/agent/whats-live.ts
+var import_node_child_process2 = require("child_process");
+
+// ../core/src/agent/experiments.ts
+var import_node_fs6 = require("fs");
+var import_node_path7 = require("path");
+var ResultSchema = external_exports.object({
+  experiment: external_exports.string(),
+  flag: external_exports.string(),
+  primaryMetric: external_exports.string(),
+  variants: external_exports.array(
+    external_exports.object({
+      name: external_exports.string(),
+      users: external_exports.number(),
+      conversions: external_exports.number(),
+      winProbability: external_exports.number(),
+      lift: external_exports.number(),
+      ci: external_exports.tuple([external_exports.number(), external_exports.number()])
+    })
+  ),
+  srmWarning: external_exports.boolean(),
+  updatedAt: external_exports.string()
+});
+
+// ../core/src/agent/risk.ts
+var import_node_child_process3 = require("child_process");
+function globToRegExp(glob) {
+  let out = "";
+  let braces = 0;
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === "*") {
+      if (glob[i + 1] === "*") {
+        i++;
+        if (glob[i + 1] === "/") {
+          i++;
+          out += "(?:.*/)?";
+        } else out += ".*";
+      } else out += "[^/]*";
+    } else if (c === "?") out += "[^/]";
+    else if (c === "{") {
+      braces++;
+      out += "(?:";
+    } else if (c === "}" && braces > 0) {
+      braces--;
+      out += ")";
+    } else if (c === "," && braces > 0) out += "|";
+    else out += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${out}$`);
+}
+function incidentCommits(dir, file) {
+  try {
+    const out = (0, import_node_child_process3.execFileSync)("git", ["log", "--since=90.days", "--pretty=%s", "--", file], {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    return out.split(/\r?\n/).filter((s) => /revert|hotfix|rollback/i.test(s)).length;
+  } catch {
+    return 0;
+  }
+}
+function riskScan(ws, refs, opts) {
+  let files = opts.files;
+  if (!files) {
+    try {
+      files = gitChangedFiles(ws.root, opts.base);
+    } catch {
+      files = [];
+    }
+  }
+  const matchers = ws.config.risk.sensitivePaths.map((g) => ({ g, re: globToRegExp(g) }));
+  const flagged = new Set(refs.map((r) => r.file));
+  const existing = opts.snapshot.flags.map((f) => f.name);
+  const findings = [];
+  for (const file of files) {
+    if (flagged.has(file)) continue;
+    const reasons = [];
+    let score = 0;
+    const hit = matchers.find((m) => m.re.test(file));
+    if (hit) {
+      score += 6;
+      reasons.push(`touches a sensitive path (${hit.g})`);
+    }
+    const incidents = incidentCommits(ws.root, file);
+    if (incidents > 0) {
+      score += Math.min(4, incidents * 2);
+      reasons.push(`${incidents} revert/hotfix commit${incidents === 1 ? "" : "s"} touched this file in the last 90 days`);
+    }
+    if (score < 3) continue;
+    reasons.push("change is not behind a feature flag");
+    findings.push({ file, score: Math.min(10, score), reasons, source: "rules", suggestedFlag: suggestFlagName(file, existing) });
+  }
+  return findings.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
+}
+function gitDiff(dir, base) {
+  const run2 = (args) => (0, import_node_child_process3.execFileSync)("git", args, { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  const mergeBase = run2(["merge-base", base, "HEAD"]).trim();
+  return run2(["diff", mergeBase]);
+}
+function trimDiff(diff, maxChars = 6e4) {
+  if (diff.length <= maxChars) return diff;
+  return `${diff.slice(0, maxChars)}
+[diff trimmed: ${diff.length - maxChars} chars omitted]`;
+}
+var SKIP_SEGMENTS = /* @__PURE__ */ new Set(["src", "lib", "app", "apps", "packages", "source", "index", "main"]);
+function snakeWords(s) {
+  return s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+function uniqueName(base, existing) {
+  const taken = new Set(existing);
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}_v${n}`)) return `${base}_v${n}`;
+}
+function suggestFlagName(file, existing) {
+  const segs = file.replace(/\\/g, "/").replace(/\.[^./]+$/, "").split("/").filter(Boolean);
+  const kept = segs.filter((s) => !SKIP_SEGMENTS.has(s.toLowerCase()));
+  const words = (kept.length ? kept : segs).slice(-2).flatMap(snakeWords);
+  let base = words.join("_") || "new_feature";
+  if (/^[0-9]/.test(base)) base = `f_${base}`;
+  return uniqueName(base, existing);
+}
+function normalizeFlagName(name, existing, pattern, fallback = "new_feature") {
+  let re;
+  try {
+    re = new RegExp(pattern);
+  } catch {
+    re = void 0;
+  }
+  let base = snakeWords(name).join("_");
+  if (/^[0-9]/.test(base)) base = `f_${base}`;
+  for (const candidate of [base, fallback]) {
+    if (!candidate) continue;
+    const unique = uniqueName(candidate, existing);
+    if (!re || re.test(unique)) return unique;
+  }
+  return void 0;
+}
+
+// ../core/src/agent/review.ts
+var ModelReviewSchema = external_exports.object({
+  findings: external_exports.array(
+    external_exports.object({
+      file: external_exports.string(),
+      line: external_exports.number().int().positive().optional(),
+      score: external_exports.number().min(0).max(10),
+      reasons: external_exports.array(external_exports.string()).default([]),
+      suggestedFlag: external_exports.string().optional(),
+      existingFlag: external_exports.string().optional(),
+      summary: external_exports.string().optional(),
+      verdict: external_exports.enum(["confirm", "drop", "add"])
+    })
+  )
+});
+var SYSTEM = `You review a code change for release risk. You get rule-based findings (file, reasons, score 0-10), the diff, and the existing feature flag names.
+For each rule finding reply with verdict "confirm" (optionally adjusting score/reasons) or "drop" (false positive). Use verdict "add" for a risky change the rules missed.
+Prefer reusing an existing flag (existingFlag) over proposing a new one (suggestedFlag, snake_case).
+Reply as JSON: {"findings":[{"file":string,"line"?:number,"score":number,"reasons":string[],"suggestedFlag"?:string,"existingFlag"?:string,"summary"?:string,"verdict":"confirm"|"drop"|"add"}]}`;
+var uniq = (xs) => [...new Set(xs)];
+async function reviewChanges(ws, snapshot, refs, opts) {
+  let files = [];
+  try {
+    files = gitChangedFiles(ws.root, opts.base);
+  } catch {
+    files = [];
+  }
+  let findings = riskScan(ws, refs, { base: opts.base, snapshot, files });
+  const changed = new Set(files);
+  const touched = uniq(refs.filter((r) => changed.has(r.file)).map((r) => r.key));
+  const hygiene = touched.length ? hygieneReport(snapshot, ws, { flags: touched }) : [];
+  if (!opts.llm) return { findings, hygiene, usedModel: false };
+  let diff = opts.diff;
+  if (diff === void 0) {
+    try {
+      diff = gitDiff(ws.root, opts.base);
+    } catch {
+      diff = "";
+    }
+  }
+  const existing = snapshot.flags.map((f) => f.name);
+  const user = JSON.stringify({
+    ruleFindings: findings.map((f) => ({ file: f.file, reasons: f.reasons, score: f.score })),
+    existingFlags: existing,
+    diff: trimDiff(diff)
+  });
+  const reply2 = await opts.llm.completeJson(SYSTEM, user, ModelReviewSchema, { maxTokens: 2e3 });
+  if (!reply2) return { findings, hygiene, usedModel: false, modelError: opts.llm.lastError ?? "no usable reply" };
+  const taken = [...existing];
+  const name = (raw, fallback) => {
+    if (!raw) return fallback;
+    const n = normalizeFlagName(raw, taken, ws.config.conventions.namePattern);
+    if (n) taken.push(n);
+    return n ?? fallback;
+  };
+  const byFile = new Map(findings.map((f) => [f.file, f]));
+  const dropped = /* @__PURE__ */ new Set();
+  const added = [];
+  const known = /* @__PURE__ */ new Set([...files, ...refs.map((r) => r.file)]);
+  for (const m of reply2.findings) {
+    if (!known.has(m.file)) continue;
+    const rule = byFile.get(m.file);
+    const existingFlag = m.existingFlag && existing.includes(m.existingFlag) ? m.existingFlag : void 0;
+    if (m.verdict === "drop") {
+      if (rule) dropped.add(m.file);
+    } else if (rule) {
+      if (dropped.has(m.file)) continue;
+      rule.source = "both";
+      rule.score = m.score;
+      rule.reasons = uniq([...rule.reasons, ...m.reasons]);
+      if (m.line) rule.line = m.line;
+      if (m.summary) rule.summary = m.summary;
+      if (existingFlag) rule.existingFlag = existingFlag;
+      if (m.suggestedFlag) rule.suggestedFlag = name(m.suggestedFlag, rule.suggestedFlag);
+    } else if (m.verdict === "add") {
+      added.push({
+        file: m.file,
+        line: m.line,
+        score: m.score,
+        reasons: m.reasons,
+        source: "model",
+        suggestedFlag: existingFlag ? void 0 : name(m.suggestedFlag),
+        existingFlag,
+        summary: m.summary
+      });
+    }
+  }
+  findings = [...findings.filter((f) => !dropped.has(f.file)), ...added].sort((a, b) => b.score - a.score);
+  return { findings, hygiene, usedModel: true };
+}
+var BADGE = { rules: "rules", model: "model", both: "rules+model" };
+function renderReviewMarkdown(r, opts = {}) {
+  const lines = ["## Flag risk review", ""];
+  lines.push(r.usedModel ? "Model: used" : r.modelError ? `Model: failed (${r.modelError})` : "Model: not configured", "");
+  const shown = r.findings.filter((f) => !f.dismissed);
+  if (!shown.length) lines.push("No risky unflagged changes found.", "");
+  for (const f of shown) {
+    const where = f.line ? `${f.file}:${f.line}` : f.file;
+    lines.push(`- **${where}** (risk ${f.score}/10) [${BADGE[f.source]}]`);
+    if (f.summary) lines.push(`  - ${f.summary}`);
+    for (const reason of f.reasons) lines.push(`  - ${reason}`);
+    if (f.existingFlag) lines.push(`  - Existing flag \`${f.existingFlag}\` already fits this change.`);
+    else if (f.suggestedFlag) {
+      lines.push(`  - Suggested flag: \`${f.suggestedFlag}\`${opts.approveHint ? `. Reply /flag approve ${f.suggestedFlag} to create it` : ""}`);
+    }
+  }
+  if (r.hygiene.length) {
+    lines.push("", "### Flag hygiene", "");
+    for (const h of r.hygiene) lines.push(`- ${h.severity}${h.flag ? ` \`${h.flag}\`` : ""}: ${h.message}`);
+  }
+  return lines.join("\n").trimEnd() + "\n";
+}
+
+// ../core/src/agent/feature.ts
+var ProposalSchema = external_exports.object({
+  flag: external_exports.string().min(1),
+  summary: external_exports.string().default(""),
+  rollout: external_exports.array(external_exports.string()).default([]),
+  skeleton: external_exports.array(external_exports.object({ file: external_exports.string(), language: external_exports.string().default(""), code: external_exports.string() })).default([]),
+  risks: external_exports.array(external_exports.string()).default([])
+});
+async function proposeFeature(ws, snapshot, llm, issue) {
+  const existing = snapshot.flags.map((f) => f.name);
+  const system = `You plan the flagged rollout of a feature request. Propose one new feature flag (snake_case, matching ${ws.config.conventions.namePattern}, not one of the existing names), ordered rollout steps across environments (${snapshot.environments.map((e) => e.name).join(", ")}), a short code skeleton that gates the feature behind the flag, and risks.
+Reply as JSON: {"flag":string,"summary":string,"rollout":string[],"skeleton":[{"file":string,"language":string,"code":string}],"risks":string[]}`;
+  const user = JSON.stringify({ title: issue.title, body: issue.body.slice(0, 8e3), existingFlags: existing });
+  const reply2 = await llm.completeJson(system, user, ProposalSchema, { maxTokens: 2500 });
+  if (!reply2) return null;
+  const flag = normalizeFlagName(reply2.flag, existing, ws.config.conventions.namePattern);
+  return flag ? { ...reply2, flag } : null;
+}
+function renderFeatureProposal(p, opts = {}) {
+  const lines = ["## Feature flag proposal", "", `Flag: \`${p.flag}\``];
+  if (p.summary) lines.push("", p.summary);
+  if (p.rollout.length) lines.push("", "### Rollout", "", ...p.rollout.map((s, i) => `${i + 1}. ${s}`));
+  for (const s of p.skeleton) lines.push("", `### \`${s.file}\``, "", "```" + s.language, s.code, "```");
+  if (p.risks.length) lines.push("", "### Risks", "", ...p.risks.map((r) => `- ${r}`));
+  if (opts.approveHint) lines.push("", `Reply /flag approve ${p.flag} to create it`);
+  return lines.join("\n") + "\n";
+}
+var ContentSchema = external_exports.object({ content: external_exports.string().min(1) });
+async function wrapWithModel(llm, file, finding, flag, callName = "isFeatureEnabled") {
+  const system = `You edit source files. Wrap the risky change behind the feature flag using ${callName}("${flag}"), keeping the existing behavior as the flag-off path. Change nothing else. Reply as JSON: {"content": "<the complete new file>"}`;
+  const user = JSON.stringify({ path: file.path, risks: finding.reasons, line: finding.line, content: file.content });
+  const reply2 = await llm.completeJson(system, user, ContentSchema, { maxTokens: 8e3 });
+  if (!reply2 || !reply2.content.includes(flag)) return null;
+  return reply2.content;
+}
+async function removeFlagWithModel(llm, file, flag, keep) {
+  const system = `You edit source files. Remove the feature flag "${flag}": keep only the code path that runs when the flag is ${keep}, delete the other branch and now-unused imports. Change nothing else. Reply as JSON: {"content": "<the complete new file>"}`;
+  const user = JSON.stringify({ path: file.path, content: file.content });
+  const reply2 = await llm.completeJson(system, user, ContentSchema, { maxTokens: 8e3 });
+  if (!reply2 || reply2.content.includes(flag)) return null;
+  return reply2.content;
+}
+
 // src/comment.ts
 var MARKER = "<!-- flagsmith-devkit-report -->";
 var ICON = { error: "\u{1F534}", warning: "\u{1F7E1}", info: "\u{1F535}" };
@@ -42043,14 +42475,14 @@ function location(f, linkBase) {
   return linkBase ? ` ([${label}](${linkBase}/${r.file}#L${r.line}))` : ` (${label})`;
 }
 function renderComment(report, opts) {
-  const { error: error2, warning: warning2, info: info2 } = report.counts;
+  const { error: error2, warning: warning3, info: info7 } = report.counts;
   const lines = [MARKER, "## \u{1F6A9} Flagsmith DevKit report", ""];
   lines.push(
     opts.passed ? `\u2705 **Passed** (failing on \`${opts.failOn}\` and above)` : `\u274C **Failed**: findings at \`${opts.failOn}\` or above`,
     "",
     `| ${ICON.error} Errors | ${ICON.warning} Warnings | ${ICON.info} Info |`,
     "|---|---|---|",
-    `| ${error2} | ${warning2} | ${info2} |`,
+    `| ${error2} | ${warning3} | ${info7} |`,
     ""
   );
   const groups = /* @__PURE__ */ new Map();
@@ -42098,29 +42530,40 @@ function renderComment(report, opts) {
     lines.push("", "</details>", "");
   }
   if (!report.findings.length) lines.push("No flag issues found. \u{1F389}", "");
+  if (opts.review) lines.push(opts.review.trimEnd(), "");
   lines.push("<sub>Generated by Flagsmith DevKit \xB7 run `devkit check` locally to reproduce</sub>");
   return lines.join("\n");
 }
 
-// src/main.ts
-var RANK = { error: 0, warning: 1, info: 2 };
-async function upsertComment(token, body) {
-  const pr = github.context.payload.pull_request;
-  if (!pr) {
-    core.info("Not a pull_request event; skipping PR comment.");
-    return;
-  }
-  const octokit = github.getOctokit(token);
-  const { owner, repo } = github.context.repo;
-  const comments = await octokit.paginate(octokit.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 });
-  const existing = comments.find((c) => c.body?.includes(MARKER));
-  if (existing) await octokit.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
-  else await octokit.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
+// src/data.ts
+var DATA_RE = /<!-- devkit-data:([A-Za-z0-9+/=]+) -->/;
+function encodeData(data) {
+  return `<!-- devkit-data:${Buffer.from(JSON.stringify(data), "utf8").toString("base64")} -->`;
 }
-async function run() {
-  const workdir = (0, import_node_path6.resolve)(core.getInput("working-directory") || ".");
-  const failOn = core.getInput("fail-on") || "error";
-  if (!(failOn in RANK)) throw new Error(`fail-on must be error, warning or info (got ${failOn})`);
+function decodeData(body) {
+  const m = body ? DATA_RE.exec(body) : null;
+  if (!m) return null;
+  try {
+    return JSON.parse(Buffer.from(m[1], "base64").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+function replaceData(body, data) {
+  return DATA_RE.test(body) ? body.replace(DATA_RE, encodeData(data)) : `${body}
+${encodeData(data)}`;
+}
+var repoPath = (dir, file) => dir ? `${dir.replace(/\/+$/, "")}/${file}` : file;
+
+// src/feature-issue.ts
+var core2 = __toESM(require_core());
+var github2 = __toESM(require_github());
+
+// src/gh.ts
+var import_node_path8 = require("path");
+var core = __toESM(require_core());
+var github = __toESM(require_github());
+function loadActionWorkspace() {
   const apiUrl = core.getInput("flagsmith-api-url");
   const adminKey = core.getInput("flagsmith-admin-key");
   if (apiUrl) process.env.FLAGSMITH_API_URL = apiUrl;
@@ -42128,48 +42571,542 @@ async function run() {
     core.setSecret(adminKey);
     process.env.FLAGSMITH_ADMIN_KEY = adminKey;
   }
-  const ws = loadWorkspace(workdir);
+  return loadWorkspace((0, import_node_path8.resolve)(core.getInput("working-directory") || "."));
+}
+function workspaceDir(ws) {
+  return (0, import_node_path8.relative)(process.env.GITHUB_WORKSPACE ?? process.cwd(), ws.root).replace(/\\/g, "/");
+}
+function octokit() {
+  const token = core.getInput("github-token");
+  if (!token) throw new Error("github-token is required for this mode");
+  return github.getOctokit(token);
+}
+async function findComment(gh, issueNumber, marker) {
+  const { owner, repo } = github.context.repo;
+  const comments = await gh.paginate(gh.rest.issues.listComments, { owner, repo, issue_number: issueNumber, per_page: 100 });
+  return comments.find((c) => c.body?.includes(marker));
+}
+async function upsertComment(gh, issueNumber, marker, body) {
+  const { owner, repo } = github.context.repo;
+  const existing = await findComment(gh, issueNumber, marker);
+  if (existing) await gh.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+  else await gh.rest.issues.createComment({ owner, repo, issue_number: issueNumber, body });
+}
+async function reply(gh, issueNumber, body) {
+  const { owner, repo } = github.context.repo;
+  await gh.rest.issues.createComment({ owner, repo, issue_number: issueNumber, body });
+  core.info(body);
+}
+async function getFile(gh, path, ref) {
+  const { owner, repo } = github.context.repo;
+  try {
+    const { data } = await gh.rest.repos.getContent({ owner, repo, path, ref });
+    if (Array.isArray(data) || data.type !== "file") return null;
+    return { content: Buffer.from(data.content, "base64").toString("utf8"), sha: data.sha };
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
+}
+async function putFile(gh, path, content, branch, message, sha) {
+  const { owner, repo } = github.context.repo;
+  const { data } = await gh.rest.repos.createOrUpdateFileContents({
+    owner,
+    repo,
+    path,
+    branch,
+    message,
+    sha,
+    content: Buffer.from(content, "utf8").toString("base64")
+  });
+  return data.commit.html_url;
+}
+async function defaultBranch(gh) {
+  const { owner, repo } = github.context.repo;
+  const { data } = await gh.rest.repos.get({ owner, repo });
+  const ref = await gh.rest.git.getRef({ owner, repo, ref: `heads/${data.default_branch}` });
+  return { name: data.default_branch, sha: ref.data.object.sha };
+}
+async function createBranch(gh, branch, sha) {
+  const { owner, repo } = github.context.repo;
+  try {
+    await gh.rest.git.createRef({ owner, repo, ref: `refs/heads/${branch}`, sha });
+    return true;
+  } catch (err) {
+    if (err.status === 422) return false;
+    throw err;
+  }
+}
+async function createDevFlag(ws, name, description) {
+  const client = createClient(ws);
+  const projectId = ws.config.projectId;
+  const before = await fetchSnapshot(client, projectId);
+  if (before.flags.some((f) => f.name === name)) return { created: false, enabledIn: [] };
+  await createFlag(client, projectId, name, description);
+  const after = await fetchSnapshot(client, projectId);
+  const flag = after.flags.find((f) => f.name === name);
+  const enabledIn = [];
+  for (const env of after.environments.filter((e) => /^dev/i.test(e.name))) {
+    const state = flag?.states[env.name];
+    if (!state) continue;
+    await setFlagEnabled(client, env.apiKey, state.featureStateId, true);
+    enabledIn.push(env.name);
+  }
+  return { created: true, enabledIn };
+}
+function matchesNamePattern(name, pattern) {
+  try {
+    return new RegExp(pattern).test(name);
+  } catch {
+    return true;
+  }
+}
+
+// src/feature-issue.ts
+var FEATURE_MARKER = "<!-- devkit-feature-proposal -->";
+async function runFeatureIssue(ws, gh, llm) {
+  const { issue, label } = github2.context.payload;
+  if (!issue) {
+    core2.info("Not an issues event; nothing to do.");
+    return;
+  }
+  const wanted = ws.config.github.featureLabel;
+  if (label?.name && label.name !== wanted) {
+    core2.info(`Label "${label.name}" is not "${wanted}"; nothing to do.`);
+    return;
+  }
+  if (!llm) {
+    core2.info("No model configured; skipping the feature proposal. Plan it from your editor instead.");
+    return;
+  }
+  const snapshot = await fetchSnapshot(createClient(ws), ws.config.projectId);
+  const proposal = await proposeFeature(ws, snapshot, llm, { title: issue.title ?? "", body: issue.body ?? "", number: issue.number });
+  if (!proposal) {
+    core2.warning(`The model gave no usable proposal (${llm.lastError ?? "unknown reason"}).`);
+    return;
+  }
+  const body = [FEATURE_MARKER, renderFeatureProposal(proposal, { approveHint: true }), encodeData(proposal)].join("\n");
+  await upsertComment(gh, issue.number, FEATURE_MARKER, body);
+  core2.info(`Proposed flag ${proposal.flag} on issue #${issue.number}.`);
+}
+
+// src/flag-command.ts
+var core3 = __toESM(require_core());
+var github3 = __toESM(require_github());
+var COMMAND_RE = /^\/flag\s+(approve|reject)\s+([A-Za-z0-9_.-]+)\s*$/m;
+function parseFlagCommand(body) {
+  const m = COMMAND_RE.exec(body ?? "");
+  return m ? { verb: m[1], flag: m[2] } : null;
+}
+function canApprove(association) {
+  return ["OWNER", "MEMBER", "COLLABORATOR"].includes((association ?? "").toUpperCase());
+}
+function safeSkeletonPath(file) {
+  const p = file.replace(/\\/g, "/");
+  return !!p && !p.startsWith("/") && !/^[A-Za-z]:/.test(p) && !p.split("/").includes("..") && !p.startsWith(".github/");
+}
+async function runFlagCommand(ws, gh, llm, dir) {
+  const { comment, issue } = github3.context.payload;
+  if (!comment || !issue) {
+    core3.info("Not an issue_comment event; nothing to do.");
+    return;
+  }
+  const cmd = parseFlagCommand(comment.body ?? "");
+  if (!cmd) {
+    core3.info("No /flag command in the comment.");
+    return;
+  }
+  const n = issue.number;
+  const user = comment.user?.login ?? "someone";
+  if (!canApprove(comment.author_association)) {
+    await reply(gh, n, `@${user} only repository owners, members and collaborators can run \`/flag\` commands.`);
+    return;
+  }
+  const isPr = !!issue.pull_request;
+  if (cmd.verb === "reject") {
+    if (isPr) await dismissSuggestion(gh, n, cmd.flag, user);
+    await reply(gh, n, `Dismissed the suggestion for \`${cmd.flag}\`. No flag was created.`);
+    return;
+  }
+  const pattern = ws.config.conventions.namePattern;
+  if (!matchesNamePattern(cmd.flag, pattern)) {
+    await reply(gh, n, `\`${cmd.flag}\` doesn't match the naming rule \`${pattern}\`. Nothing was created.`);
+    return;
+  }
+  const description = `${isPr ? "PR" : "Issue"} #${n}: ${issue.title ?? ""}`.slice(0, 200);
+  const result = await createDevFlag(ws, cmd.flag, description);
+  const created = result.created ? `Created flag \`${cmd.flag}\` (on in ${result.enabledIn.length ? result.enabledIn.join(", ") : "no environment"}, off elsewhere).` : `Flag \`${cmd.flag}\` already exists in Flagsmith; reusing it.`;
+  if (isPr) await approveOnPr(gh, llm, n, cmd.flag, created);
+  else await approveOnIssue(gh, n, issue.title ?? "", cmd.flag, created, dir);
+}
+async function dismissSuggestion(gh, n, flag, user) {
+  const sticky = await findComment(gh, n, MARKER);
+  if (!sticky?.body) return;
+  const data = decodeData(sticky.body);
+  let body = sticky.body.split(`Reply /flag approve ${flag} to create it`).join(`Dismissed by @${user}`);
+  if (data) body = replaceData(body, { ...data, dismissed: [.../* @__PURE__ */ new Set([...data.dismissed, flag])] });
+  const { owner, repo } = github3.context.repo;
+  await gh.rest.issues.updateComment({ owner, repo, comment_id: sticky.id, body });
+}
+async function approveOnPr(gh, llm, n, flag, created) {
+  if (!llm) {
+    await reply(gh, n, `${created}
+
+No model is configured, so wrap the change from your editor (MCP \`wrap_risky_changes\` prompt).`);
+    return;
+  }
+  const { owner, repo } = github3.context.repo;
+  const { data: pr } = await gh.rest.pulls.get({ owner, repo, pull_number: n });
+  if (pr.head.repo?.full_name !== pr.base.repo.full_name) {
+    await reply(gh, n, `${created}
+
+This PR comes from a fork, so DevKit won't push to it. Wrap the change from your editor.`);
+    return;
+  }
+  const data = decodeData((await findComment(gh, n, MARKER))?.body);
+  const finding = data?.findings.find((f) => f.suggestedFlag === flag || f.existingFlag === flag);
+  if (!data || !finding) {
+    await reply(gh, n, `${created}
+
+No risk finding suggested \`${flag}\`, so nothing was wrapped automatically.`);
+    return;
+  }
+  const path = repoPath(data.dir, finding.file);
+  const file = await getFile(gh, path, pr.head.ref);
+  if (!file) {
+    await reply(gh, n, `${created}
+
+Couldn't read \`${path}\` on \`${pr.head.ref}\`; wrap it from your editor.`);
+    return;
+  }
+  const wrapped = await wrapWithModel(llm, { path, content: file.content }, finding, flag);
+  if (!wrapped) {
+    await reply(gh, n, `${created}
+
+The model couldn't wrap \`${path}\` (${llm.lastError ?? "no usable reply"}); wrap it from your editor.`);
+    return;
+  }
+  const url = await putFile(gh, path, wrapped, pr.head.ref, `feat(flags): wrap ${path} behind ${flag}`, file.sha);
+  await reply(gh, n, `${created}
+
+Wrapped \`${path}\` behind \`${flag}\`${url ? ` in ${url}` : ""}. Review the commit before merging.`);
+}
+async function approveOnIssue(gh, n, title, flag, created, dir) {
+  const proposal = decodeData((await findComment(gh, n, FEATURE_MARKER))?.body);
+  if (!proposal) {
+    await reply(gh, n, `${created}
+
+No feature proposal found on this issue, so no draft PR was opened.`);
+    return;
+  }
+  const { owner, repo } = github3.context.repo;
+  const base = await defaultBranch(gh);
+  const branch = `feature/${flag}`;
+  if (!await createBranch(gh, branch, base.sha)) {
+    await reply(gh, n, `${created}
+
+Branch \`${branch}\` already exists, so no new draft PR was opened.`);
+    return;
+  }
+  const written = [];
+  const skipped = [];
+  for (const s of proposal.skeleton) {
+    const path = repoPath(dir, s.file.replace(/\\/g, "/"));
+    if (!safeSkeletonPath(s.file) || await getFile(gh, path, branch)) {
+      skipped.push(s.file);
+      continue;
+    }
+    const code = proposal.flag === flag ? s.code : s.code.split(proposal.flag).join(flag);
+    await putFile(gh, path, code.endsWith("\n") ? code : `${code}
+`, branch, `feat(${flag}): add skeleton ${s.file}`);
+    written.push(path);
+  }
+  if (!written.length) {
+    await reply(gh, n, `${created}
+
+The proposal had no new files to write${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}, so no draft PR was opened.`);
+    return;
+  }
+  const body = [
+    `Closes #${n}`,
+    "",
+    `Behind flag \`${flag}\` (on in development only).`,
+    ...proposal.rollout.length ? ["", "### Rollout plan", "", ...proposal.rollout.map((s, i) => `${i + 1}. ${s}`)] : [],
+    ...skipped.length ? ["", `Skipped existing or unsafe paths: ${skipped.map((s) => `\`${s}\``).join(", ")}`] : [],
+    "",
+    "<sub>Opened by Flagsmith DevKit from the approved proposal</sub>"
+  ].join("\n");
+  const { data: pr } = await gh.rest.pulls.create({
+    owner,
+    repo,
+    head: branch,
+    base: base.name,
+    draft: true,
+    title: `Feature: ${title} (behind ${flag})`,
+    body
+  });
+  await reply(gh, n, `${created}
+
+Opened draft PR ${pr.html_url} with the skeleton on \`${branch}\`.`);
+}
+
+// src/llm.ts
+var core4 = __toESM(require_core());
+var GITHUB_MODELS_DEFAULT_MODEL = "openai/gpt-4o-mini";
+function selectLlm(inputs, env = process.env) {
+  const apiKey = inputs.apiKey?.trim();
+  if (apiKey) {
+    return new LlmClient({
+      apiKey,
+      baseUrl: (inputs.baseUrl?.trim() || DEFAULT_LLM_BASE_URL).replace(/\/+$/, ""),
+      model: inputs.model?.trim() || DEFAULT_LLM_MODEL
+    });
+  }
+  if (inputs.useGithubModels && inputs.githubToken) {
+    return new LlmClient({
+      apiKey: inputs.githubToken,
+      baseUrl: GITHUB_MODELS_BASE_URL,
+      model: inputs.model?.trim() || GITHUB_MODELS_DEFAULT_MODEL
+    });
+  }
+  return createLlm(env);
+}
+function llmFromInputs() {
+  const llm = selectLlm({
+    apiKey: core4.getInput("llm-api-key"),
+    baseUrl: core4.getInput("llm-base-url"),
+    model: core4.getInput("llm-model"),
+    useGithubModels: (core4.getInput("use-github-models") || "false").toLowerCase() === "true",
+    githubToken: core4.getInput("github-token")
+  });
+  if (llm) {
+    core4.setSecret(llm.config.apiKey);
+    core4.info(`Model: ${llm.config.model} at ${llm.config.baseUrl}`);
+  } else core4.info("No model configured; using rule-based behaviour.");
+  return llm;
+}
+
+// src/stale-cleanup.ts
+var import_node_fs7 = require("fs");
+var import_node_path9 = require("path");
+var core5 = __toESM(require_core());
+var github4 = __toESM(require_github());
+var STALE_ISSUE_TITLE = "Stale feature flags";
+var MAX_PRS = 3;
+var esc2 = (s) => s.replace(/\|/g, "\\|");
+function uniformState(snapshot, flag) {
+  const states = Object.values(snapshot.flags.find((f) => f.name === flag)?.states ?? {});
+  if (!states.length || states.some((s) => s.segmentOverrides > 0)) return null;
+  if (states.every((s) => s.enabled)) return "on";
+  if (states.every((s) => !s.enabled)) return "off";
+  return null;
+}
+async function runStaleCleanup(ws, gh, llm, dir) {
+  const snapshot = await fetchSnapshot(createClient(ws), ws.config.projectId);
+  const refs = await scanWorkspace(ws.root, ws.config, snapshot.flags.map((f) => f.name));
+  const maxAgeDays = ws.config.conventions.maxAgeDays ?? ws.config.stale.maxAgeDays;
+  const stale = findStale(snapshot, refs, { maxAgeDays }).filter((f) => f.check === "stale" && f.flag);
+  core5.info(`${stale.length} stale flag(s) older than ${maxAgeDays} days.`);
+  if (!llm) {
+    await upsertStaleIssue(gh, stale, maxAgeDays);
+    return;
+  }
+  const opened = [];
+  const mixed = [];
+  const failed = [];
+  const base = stale.length ? await defaultBranch(gh) : void 0;
+  for (const f of stale) {
+    if (opened.length >= MAX_PRS) break;
+    const flag = f.flag;
+    const keep = uniformState(snapshot, flag);
+    if (!keep) {
+      mixed.push(flag);
+      continue;
+    }
+    const files = [...new Set((f.refs ?? refs.filter((r) => r.key === flag)).map((r) => r.file))];
+    const changes = [];
+    let ok = true;
+    for (const file of files) {
+      const content = (0, import_node_fs7.readFileSync)((0, import_node_path9.join)(ws.root, file), "utf8");
+      const next = await removeFlagWithModel(llm, { path: file, content }, flag, keep);
+      if (!next) {
+        failed.push(`${flag} (${file}: ${llm.lastError ?? "no usable reply"})`);
+        ok = false;
+        break;
+      }
+      changes.push({ path: repoPath(dir, file), content: next });
+    }
+    if (!ok || !changes.length || !base) continue;
+    const pr = await openRemovalPr(gh, base, flag, keep, changes);
+    if (pr) opened.push(`${flag}: ${pr}`);
+    else failed.push(`${flag} (branch chore/remove-flag-${flag} already exists)`);
+  }
+  const summary3 = [
+    "## Stale flag cleanup",
+    "",
+    `Opened ${opened.length} PR(s)${opened.length ? ":" : "."}`,
+    ...opened.map((o) => `- ${o}`),
+    ...mixed.length ? ["", `Skipped (state differs between environments or has segment overrides): ${mixed.join(", ")}`] : [],
+    ...failed.length ? ["", "Not removed:", ...failed.map((x) => `- ${x}`)] : [],
+    ...stale.length > MAX_PRS ? ["", `At most ${MAX_PRS} PRs per run; the rest wait for the next run.`] : []
+  ].join("\n");
+  core5.info(summary3);
+  await core5.summary.addRaw(summary3).write();
+}
+async function upsertStaleIssue(gh, stale, maxAgeDays) {
+  const { owner, repo } = github4.context.repo;
+  const issues = await gh.paginate(gh.rest.issues.listForRepo, { owner, repo, state: "open", per_page: 100 });
+  const existing = issues.find((i) => !i.pull_request && i.title === STALE_ISSUE_TITLE);
+  if (!stale.length && !existing) {
+    core5.info("No stale flags; no issue needed.");
+    return;
+  }
+  const body = stale.length ? [
+    `These flags are older than ${maxAgeDays} days and have the same state in every environment, so they are removal candidates.`,
+    "",
+    "| Flag | Status | Used in |",
+    "|---|---|---|",
+    ...stale.map((f) => {
+      const files = [...new Set((f.refs ?? []).map((r) => `\`${r.file}:${r.line}\``))];
+      return `| \`${esc2(f.flag)}\` | ${esc2(f.message)} | ${esc2(files.join(", "))} |`;
+    }),
+    "",
+    "Configure a model (`DEVKIT_LLM_API_KEY` or `use-github-models: true`) to have DevKit open removal PRs.",
+    "",
+    "<sub>Updated by Flagsmith DevKit stale-cleanup</sub>"
+  ].join("\n") : "No stale flags right now. \u{1F389}\n\n<sub>Updated by Flagsmith DevKit stale-cleanup</sub>";
+  if (existing) await gh.rest.issues.update({ owner, repo, issue_number: existing.number, body });
+  else await gh.rest.issues.create({ owner, repo, title: STALE_ISSUE_TITLE, body });
+  core5.info(`${existing ? "Updated" : "Opened"} issue "${STALE_ISSUE_TITLE}".`);
+}
+async function openRemovalPr(gh, base, flag, keep, changes) {
+  const branch = `chore/remove-flag-${flag}`;
+  if (!await createBranch(gh, branch, base.sha)) return null;
+  for (const c of changes) {
+    const current = await getFile(gh, c.path, branch);
+    await putFile(gh, c.path, c.content, branch, `chore(flags): remove ${flag} from ${c.path}`, current?.sha);
+  }
+  const { owner, repo } = github4.context.repo;
+  const { data } = await gh.rest.pulls.create({
+    owner,
+    repo,
+    head: branch,
+    base: base.name,
+    title: `Remove stale flag ${flag}`,
+    body: [
+      `\`${flag}\` is ${keep} in every environment, so this PR keeps the "${keep}" code path and removes the flag checks.`,
+      "",
+      "Files:",
+      ...changes.map((c) => `- \`${c.path}\``),
+      "",
+      `After merging, the flag can be deleted in Flagsmith: run \`devkit delete ${flag}\` or approve a delete plan.`,
+      "",
+      "<sub>Opened by Flagsmith DevKit stale-cleanup. Review the model's edits carefully.</sub>"
+    ].join("\n")
+  });
+  return data.html_url;
+}
+
+// src/main.ts
+var RANK = { error: 0, warning: 1, info: 2 };
+var MODES = ["check", "flag-command", "feature-issue", "stale-cleanup"];
+async function reviewSection(ws, snapshot, refs, base, llm, dismissed) {
+  let diff;
+  let note = "";
+  if (llm) {
+    try {
+      diff = gitDiff(ws.root, base);
+    } catch (err) {
+      diff = "";
+      note = `> Diff unavailable (${err.message.split(/\r?\n/)[0]}); the model only saw the rule findings.
+
+`;
+    }
+  }
+  const review = await reviewChanges(ws, snapshot, refs, { base, llm, diff });
+  for (const f of review.findings) if (f.suggestedFlag && dismissed.includes(f.suggestedFlag)) f.dismissed = true;
+  const data = {
+    dir: workspaceDir(ws),
+    findings: review.findings.map(({ file, line, score, reasons, source, suggestedFlag, existingFlag }) => ({
+      file,
+      line,
+      score,
+      reasons,
+      source,
+      suggestedFlag,
+      existingFlag
+    })),
+    dismissed
+  };
+  return `${note}${renderReviewMarkdown(review, { approveHint: true })}
+${encodeData(data)}`;
+}
+async function runCheck(ws, llm) {
+  const failOn = core6.getInput("fail-on") || "error";
+  if (!(failOn in RANK)) throw new Error(`fail-on must be error, warning or info (got ${failOn})`);
   const snapshot = await getSnapshot(ws, createClient(ws), { refresh: true });
   const refs = await scanWorkspace(ws.root, ws.config, snapshot.flags.map((f) => f.name));
-  const baseRef = core.getInput("base-ref") || github.context.payload.pull_request?.base?.sha || void 0;
+  const baseRef = core6.getInput("base-ref") || github5.context.payload.pull_request?.base?.sha || void 0;
   let report;
   try {
     report = await runChecks(ws, snapshot, refs, { baseRef });
   } catch (err) {
     const reason = err.message.split(/\r?\n/)[0];
-    core.warning(`Experiment guard skipped (${reason}). Use actions/checkout with fetch-depth: 0.`);
+    core6.warning(`Experiment guard skipped (${reason}). Use actions/checkout with fetch-depth: 0.`);
     report = await runChecks(ws, snapshot, refs);
   }
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
   for (const f of report.findings) {
     const r = f.refs?.[0];
-    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path6.relative)(repoRoot, (0, import_node_path6.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
-    if (f.severity === "error") core.error(f.message, props);
-    else if (f.severity === "warning") core.warning(f.message, props);
-    else core.notice(f.message, props);
+    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path10.relative)(repoRoot, (0, import_node_path10.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
+    if (f.severity === "error") core6.error(f.message, props);
+    else if (f.severity === "warning") core6.warning(f.message, props);
+    else core6.notice(f.message, props);
   }
   const passed = !report.findings.some((f) => RANK[f.severity] <= RANK[failOn]);
-  const pr = github.context.payload.pull_request;
-  const relDir = (0, import_node_path6.relative)(repoRoot, ws.root).replace(/\\/g, "/");
-  const linkBase = pr ? `${github.context.serverUrl}/${github.context.repo.owner}/${github.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}` : void 0;
+  const pr = github5.context.payload.pull_request;
+  const relDir = workspaceDir(ws);
+  const linkBase = pr ? `${github5.context.serverUrl}/${github5.context.repo.owner}/${github5.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}` : void 0;
   const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
   const combinations = collisionGroups(report.collisions.collisions).map((g) => previewCombinations(snapshot, ws.experiments, g, envs));
-  const body = renderComment(report, { passed, failOn, linkBase, combinations });
-  await core.summary.addRaw(body).write();
-  core.setOutput("errors", report.counts.error);
-  core.setOutput("warnings", report.counts.warning);
-  core.setOutput("report", JSON.stringify(report.findings));
-  const token = core.getInput("github-token");
-  if (core.getBooleanInput("comment") && token) {
+  const token = core6.getInput("github-token");
+  const postComment = core6.getBooleanInput("comment") && !!token && !!pr;
+  const gh = postComment ? github5.getOctokit(token) : void 0;
+  let review;
+  if (baseRef) {
     try {
-      await upsertComment(token, body);
+      const previous = gh ? decodeData((await findComment(gh, pr.number, MARKER))?.body) : null;
+      review = await reviewSection(ws, snapshot, refs, baseRef, llm, previous?.dismissed ?? []);
     } catch (err) {
-      core.warning(`Could not post PR comment: ${err.message}`);
+      core6.warning(`Risk review skipped: ${err.message}`);
     }
   }
-  if (!passed) core.setFailed(`Flagsmith DevKit found ${report.counts.error} error(s), ${report.counts.warning} warning(s).`);
+  const body = renderComment(report, { passed, failOn, linkBase, combinations, review });
+  await core6.summary.addRaw(body).write();
+  core6.setOutput("errors", report.counts.error);
+  core6.setOutput("warnings", report.counts.warning);
+  core6.setOutput("report", JSON.stringify(report.findings));
+  if (gh) {
+    try {
+      await upsertComment(gh, pr.number, MARKER, body);
+    } catch (err) {
+      core6.warning(`Could not post PR comment: ${err.message}`);
+    }
+  } else if (!pr) core6.info("Not a pull_request event; skipping PR comment.");
+  if (!passed) core6.setFailed(`Flagsmith DevKit found ${report.counts.error} error(s), ${report.counts.warning} warning(s).`);
 }
-run().catch((err) => core.setFailed(err instanceof Error ? err.message : String(err)));
+async function run() {
+  const mode = core6.getInput("mode") || "check";
+  if (!MODES.includes(mode)) throw new Error(`mode must be one of ${MODES.join(", ")} (got ${mode})`);
+  const ws = loadActionWorkspace();
+  const llm = llmFromInputs();
+  if (mode === "check") return runCheck(ws, llm);
+  const gh = octokit();
+  if (mode === "flag-command") return runFlagCommand(ws, gh, llm, workspaceDir(ws));
+  if (mode === "feature-issue") return runFeatureIssue(ws, gh, llm);
+  return runStaleCleanup(ws, gh, llm, workspaceDir(ws));
+}
+run().catch((err) => core6.setFailed(err instanceof Error ? err.message : String(err)));
 /*! Bundled license information:
 
 undici/lib/fetch/body.js:

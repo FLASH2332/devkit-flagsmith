@@ -2,7 +2,7 @@
   "name": "@flagsmith-devkit/action",
   "version": "0.1.0",
   "private": true,
-  "description": "GitHub Action: runs DevKit checks on pull requests.",
+  "description": "GitHub Action: DevKit checks, risk review, /flag commands, feature proposals and stale cleanup.",
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
