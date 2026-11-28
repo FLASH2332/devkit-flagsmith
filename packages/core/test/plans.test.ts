@@ -9,6 +9,7 @@ import {
   FlagsmithClient,
   getPlan,
   listPlans,
+  planFingerprint,
   planTouchesProtected,
   setPlanStatus,
   type Workspace,
@@ -132,5 +133,23 @@ describe("plans", () => {
     const plan = createPlan(ws, SNAPSHOT, [], { title: "x", reason: "", source: "t", actions: [{ type: "delete_flag", flag: "old_pricing" }] });
     setPlanStatus(ws, plan.id, "rejected");
     await expect(applyPlan(ws, client, plan.id, { confirmProtected: true })).rejects.toThrow(/rejected/);
+  });
+
+  it("applyPlan refuses a plan that is already approved (no double apply)", async () => {
+    const { client } = fakeClient();
+    const plan = createPlan(ws, SNAPSHOT, [], { title: "x", reason: "", source: "t", actions: [{ type: "toggle", flag: "new_checkout", environment: "staging", enabled: true }] });
+    setPlanStatus(ws, plan.id, "approved");
+    await expect(applyPlan(ws, client, plan.id)).rejects.toThrow(/approved/);
+  });
+
+  it("applyPlan refuses when the fingerprint no longer matches", async () => {
+    const { client } = fakeClient();
+    const plan = createPlan(ws, SNAPSHOT, [], { title: "x", reason: "", source: "t", actions: [{ type: "toggle", flag: "new_checkout", environment: "staging", enabled: true }] });
+    const seen = planFingerprint(plan);
+    setPlanStatus(ws, plan.id, "pending", { actions: [{ type: "toggle", flag: "new_checkout", environment: "production", enabled: true }] });
+    await expect(applyPlan(ws, client, plan.id, { confirmProtected: true, fingerprint: seen })).rejects.toThrow(/changed since/);
+    expect(getPlan(ws, plan.id)?.status).toBe("pending");
+    expect(planFingerprint(plan)).toBe(seen);
+    expect(planFingerprint({ ...plan, title: "y" })).not.toBe(seen);
   });
 });

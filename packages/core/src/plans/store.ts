@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FlagSnapshot } from "../api/types.js";
@@ -8,6 +8,11 @@ import { renderPlanPreview } from "./preview.js";
 import type { NewPlanInput, Plan, PlanStatus } from "./types.js";
 
 export const PLANS_DIR = ".flagsmith-devkit/plans";
+
+/** Hash of what a human reviews and approves (title + actions); changes if the plan file is edited. */
+export function planFingerprint(plan: Pick<Plan, "title" | "actions">): string {
+  return createHash("sha256").update(JSON.stringify({ actions: plan.actions, title: plan.title })).digest("hex");
+}
 
 export function plansDir(ws: Workspace): string {
   return join(ws.root, PLANS_DIR);

@@ -3,7 +3,7 @@ import { createFlag, deleteFlag, fetchSnapshot, setFlagEnabled, setFlagValue, up
 import { listSegments, upsertSegmentOverride } from "../api/segments.js";
 import type { FlagSnapshot } from "../api/types.js";
 import type { Workspace } from "../config/load.js";
-import { getPlan, setPlanStatus } from "./store.js";
+import { getPlan, planFingerprint, setPlanStatus } from "./store.js";
 import type { Plan, PlanAction, PlanActionResult } from "./types.js";
 
 /** Protected environments (config `protectedEnvironments`) this plan changes. Deleting a flag touches all of them. */
@@ -97,18 +97,22 @@ export async function applyPlan(
   ws: Workspace,
   client: FlagsmithClient,
   id: string,
-  opts: { confirmProtected?: boolean } = {},
+  opts: { confirmProtected?: boolean; fingerprint?: string } = {},
 ): Promise<Plan> {
   const plan = getPlan(ws, id);
   if (!plan) throw new Error(`No plan ${id}.`);
-  if (plan.status !== "pending" && plan.status !== "approved") {
-    throw new Error(`Plan ${id} is ${plan.status}; only pending plans can be applied.`);
-  }
+  if (plan.status !== "pending") throw new Error(`Plan ${id} is ${plan.status}; only pending plans can be applied.`);
   const prot = planTouchesProtected(ws, plan);
   if (prot.length && !opts.confirmProtected) {
     throw new Error(`Plan ${id} changes protected environment(s) ${prot.join(", ")}; confirm to apply.`);
   }
 
+  // Compare-and-set: another approver (or an edit to the file) may have got there first.
+  const current = getPlan(ws, id);
+  if (current?.status !== "pending") throw new Error(`Plan ${id} is ${current?.status ?? "gone"}; only pending plans can be applied.`);
+  if (planFingerprint(current) !== planFingerprint(plan) || (opts.fingerprint && opts.fingerprint !== planFingerprint(current))) {
+    throw new Error(`Plan ${id} changed since it was reviewed; review it again.`);
+  }
   setPlanStatus(ws, id, "approved");
   const results: PlanActionResult[] = [];
   let snap = await fetchSnapshot(client, ws.config.projectId);

@@ -58,7 +58,7 @@ export { gitChangedFiles, gitFileAtBase, gitRoot } from "./git/git.js";
 
 // --- Agent (Track 2) ---
 export * from "./plans/types.js";
-export { createPlan, getPlan, listPlans, plansDir, PLANS_DIR, setPlanStatus } from "./plans/store.js";
+export { createPlan, getPlan, listPlans, planFingerprint, plansDir, PLANS_DIR, setPlanStatus } from "./plans/store.js";
 export { applyPlan, planTouchesProtected } from "./plans/apply.js";
 export { renderPlanPreview } from "./plans/preview.js";
 export {
