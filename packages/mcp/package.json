@@ -1,0 +1,25 @@
+{
+  "name": "@flagsmith-devkit/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server exposing Flagsmith DevKit to any AI agent. Write tools only propose changes; a human approves them.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "devkit-mcp": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@flagsmith-devkit/core": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^3.24.1"
+  }
+}
