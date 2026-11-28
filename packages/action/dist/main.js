@@ -37077,7 +37077,12 @@ var FlagsmithClient = class {
 // ../core/src/api/environments.ts
 async function listEnvironments(client, projectId) {
   const envs = await client.list(`/environments/?project=${projectId}`);
-  return envs.map((e) => ({ id: e.id, name: e.name, apiKey: e.api_key }));
+  return envs.map((e) => ({
+    id: e.id,
+    name: e.name,
+    apiKey: e.api_key,
+    compositeHashKey: e.use_identity_composite_key_for_hashing
+  }));
 }
 async function listFeatureStates(client, envId) {
   const states = await client.list(`/features/featurestates/?environment=${envId}&page_size=100`);
