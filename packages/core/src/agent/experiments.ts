@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { z } from "zod";
 import type { Workspace } from "../config/load.js";
 
 export interface ExperimentVariant {
@@ -31,12 +32,40 @@ export interface ExperimentReadout {
   summary: string;
 }
 
-/** Results from config `experimentResults.file` (simulated source); [] when the file is missing. */
+const ResultSchema = z.object({
+  experiment: z.string(),
+  flag: z.string(),
+  primaryMetric: z.string(),
+  variants: z.array(
+    z.object({
+      name: z.string(),
+      users: z.number(),
+      conversions: z.number(),
+      winProbability: z.number(),
+      lift: z.number(),
+      ci: z.tuple([z.number(), z.number()]),
+    }),
+  ),
+  srmWarning: z.boolean(),
+  updatedAt: z.string(),
+});
+
+/** Results from config `experimentResults.file` (simulated source); [] when the file is missing or unparseable. Invalid entries are skipped. */
 export function readExperimentResults(ws: Workspace): ExperimentResult[] {
   const file = resolve(ws.root, ws.config.experimentResults.file);
   if (!existsSync(file)) return [];
-  const data = JSON.parse(readFileSync(file, "utf8")) as ExperimentResult[] | { experiments?: ExperimentResult[] };
-  return Array.isArray(data) ? data : (data.experiments ?? []);
+  let data: unknown;
+  try {
+    data = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return [];
+  }
+  const entries = Array.isArray(data) ? data : ((data as { experiments?: unknown } | null)?.experiments ?? []);
+  if (!Array.isArray(entries)) return [];
+  return entries.flatMap((e) => {
+    const parsed = ResultSchema.safeParse(e);
+    return parsed.success ? [parsed.data as ExperimentResult] : [];
+  });
 }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -49,6 +78,12 @@ export function experimentReadout(r: ExperimentResult): ExperimentReadout {
     return {
       verdict: "keep_running",
       summary: `**${r.experiment}**: sample ratio mismatch detected, so the traffic split looks wrong and the results cannot be trusted. Fix the assignment before deciding (leader: ${top.name}, ${pct(top.winProbability)}).`,
+    };
+  }
+  if (top.winProbability >= 0.95 && (top === r.variants[0] || /^(control|baseline)$/i.test(top.name))) {
+    return {
+      verdict: "no_difference",
+      summary: `**${r.experiment}**: the control (${top.name}) is best with ${pct(top.winProbability)} probability. Keep the current behaviour and remove \`${r.flag}\`.`,
     };
   }
   if (top.winProbability >= 0.95) {

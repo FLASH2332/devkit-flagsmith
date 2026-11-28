@@ -114,6 +114,7 @@ function hasPercentage(segment: ApiSegment): boolean {
 
 /** Does `traits` match `segment`? `hashKey` is the identity key used for PERCENTAGE_SPLIT / MODULO bucketing. */
 export function evaluateSegment(segment: ApiSegment, traits: Record<string, unknown>, hashKey: string): boolean {
+  if (!segment.rules.length) return false;
   return segment.rules.every((r) => matchRule(r, traits, segment.id, hashKey));
 }
 

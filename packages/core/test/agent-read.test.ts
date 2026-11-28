@@ -129,6 +129,10 @@ describe("evaluateSegment operators", () => {
     expect(evaluateSegment(s, {}, "k")).toBe(false);
   });
 
+  it("a segment with no rules matches nobody", () => {
+    expect(evaluateSegment({ id: 9, name: "empty", rules: [] }, {}, "k")).toBe(false);
+  });
+
   it("percentage split is deterministic per identity", () => {
     const s = seg(3, "half", [{ operator: "PERCENTAGE_SPLIT", property: null, value: "50" }]);
     const hits = Array.from({ length: 400 }, (_, i) => evaluateSegment(s, {}, `user_${i}`)).filter(Boolean).length;
@@ -147,6 +151,13 @@ describe("hygieneReport", () => {
       expect.stringContaining("naming convention"),
       expect.stringContaining("no description"),
     ]);
+  });
+
+  it("reports an invalid namePattern once instead of throwing", () => {
+    ws.config = DevkitConfigSchema.parse({ projectId: 1, conventions: { namePattern: "([", requireDescription: false } });
+    const f = hygieneReport(SNAPSHOT, ws, { now: NOW });
+    expect(f).toHaveLength(1);
+    expect(f[0]!.message).toContain("not a valid regular expression");
   });
 
   it("checks owner and age when configured, and respects the flags filter", () => {
@@ -203,6 +214,19 @@ describe("experiments", () => {
     const r = experimentReadout(result({}));
     expect(r.verdict).toBe("winner");
     expect(r.winner).toBe("new");
+  });
+  it("experimentReadout does not crown the control", () => {
+    const r = experimentReadout(result({ variants: [variant("control", 0.97, [0, 0]), variant("new", 0.03)] }));
+    expect(r.verdict).toBe("no_difference");
+    expect(r.winner).toBeUndefined();
+    expect(r.summary).toMatch(/control/);
+  });
+  it("readExperimentResults tolerates malformed input", () => {
+    const f = join(root, "flags.experiments.results.json");
+    writeFileSync(f, "{not json");
+    expect(readExperimentResults(ws)).toEqual([]);
+    writeFileSync(f, JSON.stringify([result({}), { experiment: "bad" }]));
+    expect(readExperimentResults(ws)).toHaveLength(1);
   });
   it("experimentReadout keeps running on SRM", () => {
     expect(experimentReadout(result({ srmWarning: true })).verdict).toBe("keep_running");

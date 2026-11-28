@@ -6,12 +6,17 @@ import type { Workspace } from "../config/load.js";
 export function hygieneReport(snapshot: FlagSnapshot, ws: Workspace, opts: { flags?: string[]; now?: Date } = {}): Finding[] {
   const c = ws.config.conventions;
   const now = opts.now ?? new Date();
-  const pattern = new RegExp(c.namePattern);
   const out: Finding[] = [];
+  let pattern: RegExp | undefined;
+  try {
+    pattern = new RegExp(c.namePattern);
+  } catch {
+    out.push({ check: "hygiene", severity: "warning", message: `conventions.namePattern "${c.namePattern}" is not a valid regular expression; naming was not checked.` });
+  }
   for (const f of snapshot.flags) {
     if (f.archived || (opts.flags && !opts.flags.includes(f.name))) continue;
     const add = (severity: Finding["severity"], message: string) => out.push({ check: "hygiene", severity, flag: f.name, message });
-    if (!pattern.test(f.name)) add("warning", `\`${f.name}\` does not match the naming convention ${c.namePattern}.`);
+    if (pattern && !pattern.test(f.name)) add("warning", `\`${f.name}\` does not match the naming convention ${c.namePattern}.`);
     if (c.requireDescription && !f.description.trim()) add("warning", `\`${f.name}\` has no description.`);
     if (c.requireOwner && f.owners.length === 0) add("warning", `\`${f.name}\` has no owner.`);
     if (c.maxAgeDays !== undefined) {
