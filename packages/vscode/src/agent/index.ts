@@ -65,10 +65,8 @@ export function registerAgent(context: vscode.ExtensionContext, store: FlagStore
       if (plan?.status !== "pending") return;
       notified.add(id);
       log(`Agent proposed ${id}: ${plan.title}`);
-      const seen = planFingerprint(plan);
-      void vscode.window.showInformationMessage(`Agent proposed: ${plan.title}`, "Review", "Approve", "Reject").then((pick) => {
+      void vscode.window.showInformationMessage(`Agent proposed: ${plan.title}`, "Review", "Reject").then((pick) => {
         if (pick === "Review") return vscode.commands.executeCommand("flagsmithDevkit.reviewPlan", id);
-        if (pick === "Approve") return vscode.commands.executeCommand("flagsmithDevkit.approvePlan", id, seen);
         if (pick === "Reject") return vscode.commands.executeCommand("flagsmithDevkit.rejectPlan", id);
       });
     };
@@ -115,9 +113,9 @@ export function registerAgent(context: vscode.ExtensionContext, store: FlagStore
       const picked = await planId(arg, "Change to review");
       if (picked) review.open(picked.id);
     }),
-    reg("approvePlan", async (arg?: unknown, seen?: unknown) => {
+    reg("approvePlan", async (arg?: unknown) => {
       const picked = await planId(arg, "Change to approve and apply");
-      if (picked) await review.approve(picked.id, typeof seen === "string" ? seen : picked.seen);
+      if (picked) await review.approve(picked.id, picked.seen);
     }),
     reg("rejectPlan", async (arg?: unknown) => {
       const picked = await planId(arg, "Change to reject");

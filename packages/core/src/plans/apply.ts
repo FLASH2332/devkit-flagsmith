@@ -107,6 +107,9 @@ export async function applyPlan(
     throw new Error(`Plan ${id} changes protected environment(s) ${prot.join(", ")}; confirm to apply.`);
   }
 
+  // Read Flagsmith first: if this fails the plan stays pending and can be retried.
+  let snap = await fetchSnapshot(client, ws.config.projectId);
+
   // Compare-and-set: another approver (or an edit to the file) may have got there first.
   const current = getPlan(ws, id);
   if (current?.status !== "pending") throw new Error(`Plan ${id} is ${current?.status ?? "gone"}; only pending plans can be applied.`);
@@ -115,7 +118,6 @@ export async function applyPlan(
   }
   setPlanStatus(ws, id, "approved");
   const results: PlanActionResult[] = [];
-  let snap = await fetchSnapshot(client, ws.config.projectId);
   for (const [i, action] of plan.actions.entries()) {
     try {
       snap = await runAction(ws, client, snap, action);

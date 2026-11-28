@@ -42536,7 +42536,7 @@ function renderComment(report, opts) {
 }
 
 // src/data.ts
-var DATA_RE = /<!-- devkit-data:([A-Za-z0-9+/=]+) -->/;
+var DATA_RE = /<!-- devkit-data:([A-Za-z0-9+/=]+) -->(?![\s\S]*<!-- devkit-data:)/;
 function encodeData(data) {
   return `<!-- devkit-data:${Buffer.from(JSON.stringify(data), "utf8").toString("base64")} -->`;
 }
@@ -42666,7 +42666,7 @@ async function createDevFlag(ws, name, description) {
   const after = await fetchSnapshot(client, projectId);
   const flag = after.flags.find((f) => f.name === name);
   const enabledIn = [];
-  for (const env of after.environments.filter((e) => /^dev/i.test(e.name))) {
+  for (const env of after.environments.filter((e) => /^dev/i.test(e.name) && !ws.config.protectedEnvironments.includes(e.name))) {
     const state = flag?.states[env.name];
     if (!state) continue;
     await setFlagEnabled(client, env.apiKey, state.featureStateId, true);

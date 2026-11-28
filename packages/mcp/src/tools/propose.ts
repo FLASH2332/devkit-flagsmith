@@ -21,7 +21,7 @@ export function planReply(id: string, preview: string): string {
     "",
     preview,
     "",
-    `Approve it in VS Code (Flagsmith: Pending changes) or run: devkit plan approve ${id}`,
+    `Ask the user to approve it: VS Code (Flagsmith: Pending changes), or \`devkit plan approve ${id}\` in their own terminal. Never approve it yourself.`,
     `Do not report this change as done until get_plan shows status "applied".`,
   ].join("\n");
 }

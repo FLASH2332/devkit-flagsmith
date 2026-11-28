@@ -134,7 +134,7 @@ export function registerProposeFeature(program: Command, ctx: () => Context) {
 
       if (git(c.ws.root, "status", "--porcelain")) fail("Working tree is not clean; commit or stash before --apply.");
       const branch = `feature/${proposal.flag}`;
-      const enableIn = snapshot.environments.map((e) => e.name).filter((n) => /^dev/i.test(n));
+      const enableIn = snapshot.environments.map((e) => e.name).filter((n) => /^dev/i.test(n) && !c.ws.config.protectedEnvironments.includes(n));
       const plan = createPlan(c.ws, snapshot, refs, {
         title: `Create flag ${proposal.flag}`,
         reason: `Feature request: ${input.title}`,

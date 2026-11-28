@@ -79,7 +79,8 @@ export async function explainFlagForIdentity(
     client.list<ApiFeatureSegment>(`/features/feature-segments/?environment=${env.id}&feature=${flag.id}`),
     listSegments(client, snapshot.projectId),
   ]);
-  const hashKey = opts.identifier;
+  // Flagsmith buckets percentage splits by the identity's database id; without one the bucket is unknown.
+  const hashKey = identity ? String(identity.id) : opts.identifier;
   const overrides = states
     .filter((s) => s.feature === flag.id && s.identity === null && s.feature_segment !== null)
     .map((state) => ({ state, fs: featureSegments.find((x) => x.id === state.feature_segment) }))

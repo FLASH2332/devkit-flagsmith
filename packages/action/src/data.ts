@@ -1,11 +1,12 @@
 /** Machine-readable payload hidden in a comment, so later runs (e.g. `/flag approve`) can read it back. */
-const DATA_RE = /<!-- devkit-data:([A-Za-z0-9+/=]+) -->/;
+// Matches the LAST block: ours is appended after any model-written text, which could contain a forged one.
+const DATA_RE = /<!-- devkit-data:([A-Za-z0-9+/=]+) -->(?![\s\S]*<!-- devkit-data:)/;
 
 export function encodeData(data: unknown): string {
   return `<!-- devkit-data:${Buffer.from(JSON.stringify(data), "utf8").toString("base64")} -->`;
 }
 
-/** Decode the first devkit-data block in `body`, or null when there is none or it is corrupt. */
+/** Decode the last devkit-data block in `body`, or null when there is none or it is corrupt. */
 export function decodeData<T>(body: string | null | undefined): T | null {
   const m = body ? DATA_RE.exec(body) : null;
   if (!m) return null;

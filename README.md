@@ -133,7 +133,7 @@ you click Approve → DevKit applies it through the Flagsmith Admin API → the 
 ### How approval works
 
 - Agents only get **read tools** and **`propose_*` tools**. A propose tool saves a pending plan in `.flagsmith-devkit/plans/` with a preview: what changes, in which environments, who it affects, and which code uses the flag.
-- **The MCP server has no apply tool.** Only a person applies a plan, from VS Code (*Pending changes* view, Approve button) or the terminal (`devkit plan approve <id>`).
+- **The MCP server has no apply tool.** Only a person applies a plan, from VS Code (*Pending changes* view, Approve button) or from an interactive terminal (`devkit plan approve <id>` shows the change and asks you to confirm; it refuses to run without a terminal, so an agent can't approve its own plan).
 - Plans that touch a `protectedEnvironments` entry (default `production`) ask for a second confirmation (`--yes-production` in the CLI).
 
 ### Set it up

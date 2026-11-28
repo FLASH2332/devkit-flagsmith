@@ -89,7 +89,8 @@ describe("mcp server", () => {
     expect(plan).toMatchObject({ status: "pending", source: "mcp:propose_toggle", reason: "QA passed" });
     expect(plan!.actions).toEqual([{ type: "toggle", flag: "new_checkout", environment: "production", enabled: true }]);
     expect(r.text.startsWith(`Plan ${plan!.id} is waiting for approval.\n\n`)).toBe(true);
-    expect(r.text).toContain(`Approve it in VS Code (Flagsmith: Pending changes) or run: devkit plan approve ${plan!.id}`);
+    expect(r.text).toContain(`devkit plan approve ${plan!.id}`);
+    expect(r.text).toContain("Never approve it yourself");
     expect(r.text).toContain('Do not report this change as done until get_plan shows status "applied".');
   });
 

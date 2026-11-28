@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
-import { applyPlan, getPlan, planFingerprint, planTouchesProtected, setPlanStatus, type Plan } from "@flagsmith-devkit/core";
+import { applyPlan, getPlan, planFingerprint, planTouchesProtected, renderPlanPreview, setPlanStatus, type Plan } from "@flagsmith-devkit/core";
 import { ago, type FlagStore } from "../state.js";
 import { escapeHtml as esc, renderMarkdown } from "./markdown.js";
 
@@ -52,7 +52,7 @@ export class PlanReview implements vscode.Disposable {
       // The fingerprint names exactly what the page showed; approving anything else is refused.
       const seen = typeof msg.fingerprint === "string" && FINGERPRINT.test(msg.fingerprint) ? msg.fingerprint : undefined;
       const run =
-        msg.type === "approve" && seen ? this.approve(id, seen) : msg.type === "reject" ? Promise.resolve(this.reject(id)) : undefined;
+        msg.type === "approve" && seen ? this.approve(id, seen, true) : msg.type === "reject" ? Promise.resolve(this.reject(id)) : undefined;
       run?.catch((err: Error) => {
         this.log(`Plan ${id}: ${err.message}`);
         void vscode.window.showErrorMessage(`Flagsmith DevKit: ${err.message}`);
@@ -66,7 +66,7 @@ export class PlanReview implements vscode.Disposable {
    * Approve and apply. `seen` is the fingerprint of the plan as the person saw it (page, notification,
    * list); the apply is refused if the plan file differs from that.
    */
-  async approve(id: string, seen?: string): Promise<void> {
+  async approve(id: string, seen?: string, fromPage = false): Promise<void> {
     const ws = this.store.ws;
     const plan = this.plan(id);
     if (!ws || this.busy.has(id)) return;
@@ -85,10 +85,11 @@ export class PlanReview implements vscode.Disposable {
     this.busy.add(id);
     try {
       const prot = planTouchesProtected(ws, plan);
-      if (prot.length) {
+      // Outside the review page the person has not seen the changes yet, so always ask.
+      if (prot.length || !fromPage) {
         const ok = await vscode.window.showWarningMessage(
-          `This changes ${prot.join(", ")} — apply anyway?`,
-          { modal: true, detail: `${plan.title}\n\n${plan.preview}` },
+          prot.length ? `This changes ${prot.join(", ")} — apply anyway?` : "Apply this change to Flagsmith?",
+          { modal: true, detail: `${plan.title}\n\n${this.preview(plan)}` },
           "Apply",
         );
         if (ok !== "Apply") return;
@@ -107,6 +108,12 @@ export class PlanReview implements vscode.Disposable {
       this.busy.delete(id);
       this.changed(); // also re-enables the buttons after a cancelled confirmation
     }
+  }
+
+  /** Rebuilt from the actions that will run: the preview text stored in the plan file is only a copy. */
+  private preview(plan: Plan): string {
+    const { snapshot, refs } = this.store;
+    return plan.status === "pending" && snapshot ? renderPlanPreview(snapshot, refs, plan.actions) : plan.preview;
   }
 
   reject(id: string): void {
@@ -135,7 +142,7 @@ export class PlanReview implements vscode.Disposable {
     try {
       const title = String(plan.title);
       panel.title = `Review: ${title.length > 40 ? `${title.slice(0, 39)}…` : title}`;
-      panel.webview.html = page(panel.webview, planBody(plan, planTouchesProtected(this.store.ws, plan), this.busy.has(id)));
+      panel.webview.html = page(panel.webview, planBody({ ...plan, preview: this.preview(plan) }, planTouchesProtected(this.store.ws, plan), this.busy.has(id), planFingerprint(plan)));
     } catch (err) {
       this.log(`Plan ${id} could not be shown: ${(err as Error).message}`);
       panel.webview.html = page(panel.webview, "<p>This plan file is malformed and cannot be shown or approved.</p>");
@@ -156,7 +163,7 @@ const STATUS_LABEL: Record<Plan["status"], string> = {
   failed: "Failed",
 };
 
-function planBody(plan: Plan, prot: string[], busy: boolean): string {
+function planBody(plan: Plan, prot: string[], busy: boolean, fingerprint: string): string {
   // The file is editable, so only known statuses reach the markup.
   const status: Plan["status"] = busy ? "approved" : Object.hasOwn(STATUS_LABEL, plan.status) ? plan.status : "failed";
   const created = new Date(plan.createdAt);
@@ -169,7 +176,7 @@ function planBody(plan: Plan, prot: string[], busy: boolean): string {
   const actions =
     status === "pending"
       ? `<footer>
-  <button id="approve" class="primary" data-fingerprint="${planFingerprint(plan)}">${prot.length ? "Approve & apply…" : "Approve & apply"}</button>
+  <button id="approve" class="primary" data-fingerprint="${fingerprint}">${prot.length ? "Approve & apply…" : "Approve & apply"}</button>
   <button id="reject" class="secondary">Reject</button>
   <span class="hint">Nothing changes in Flagsmith until you approve.</span>
 </footer>`

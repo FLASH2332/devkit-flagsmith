@@ -142,6 +142,13 @@ describe("plans", () => {
     await expect(applyPlan(ws, client, plan.id)).rejects.toThrow(/approved/);
   });
 
+  it("applyPlan leaves the plan pending when Flagsmith cannot be read", async () => {
+    const broken = new FlagsmithClient({ apiUrl: "http://flagsmith.test/api/v1", adminKey: "k", fetchImpl: (async () => new Response("bad gateway", { status: 502 })) as typeof fetch });
+    const plan = createPlan(ws, SNAPSHOT, [], { title: "x", reason: "", source: "t", actions: [{ type: "toggle", flag: "new_checkout", environment: "staging", enabled: true }] });
+    await expect(applyPlan(ws, broken, plan.id)).rejects.toThrow(/502/);
+    expect(getPlan(ws, plan.id)?.status).toBe("pending");
+  });
+
   it("applyPlan refuses when the fingerprint no longer matches", async () => {
     const { client } = fakeClient();
     const plan = createPlan(ws, SNAPSHOT, [], { title: "x", reason: "", source: "t", actions: [{ type: "toggle", flag: "new_checkout", environment: "staging", enabled: true }] });

@@ -142,7 +142,7 @@ export async function createDevFlag(ws: Workspace, name: string, description: st
   const after = await fetchSnapshot(client, projectId);
   const flag = after.flags.find((f) => f.name === name);
   const enabledIn: string[] = [];
-  for (const env of after.environments.filter((e) => /^dev/i.test(e.name))) {
+  for (const env of after.environments.filter((e) => /^dev/i.test(e.name) && !ws.config.protectedEnvironments.includes(e.name))) {
     const state = flag?.states[env.name];
     if (!state) continue;
     await setFlagEnabled(client, env.apiKey, state.featureStateId, true);

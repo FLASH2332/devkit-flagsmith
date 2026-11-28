@@ -1,8 +1,10 @@
 import type { Command } from "commander";
+import { createInterface } from "node:readline/promises";
 import {
   applyPlan,
   getPlan,
   listPlans,
+  planFingerprint,
   planTouchesProtected,
   setPlanStatus,
   type FlagsmithClient,
@@ -54,14 +56,14 @@ export async function approvePlan(
   ws: Workspace,
   client: FlagsmithClient,
   id: string,
-  opts: { yesProduction?: boolean },
+  opts: { yesProduction?: boolean; fingerprint?: string },
 ): Promise<ApproveOutcome> {
   const plan = getPlan(ws, id);
   if (!plan) throw new Error(`No plan ${id}.`);
   if (plan.status !== "pending") throw new Error(`Plan ${id} is ${plan.status}; nothing to do.`);
   const protectedEnvs = planTouchesProtected(ws, plan);
   if (protectedEnvs.length && !opts.yesProduction) return { kind: "blocked", protectedEnvs };
-  return { kind: "done", plan: await applyPlan(ws, client, id, { confirmProtected: !!opts.yesProduction }) };
+  return { kind: "done", plan: await applyPlan(ws, client, id, { confirmProtected: !!opts.yesProduction, fingerprint: opts.fingerprint }) };
 }
 
 /** Lines to print after approving, and the process exit code (1 when the plan failed). */
@@ -85,6 +87,15 @@ async function orFail<T>(fn: () => T | Promise<T>): Promise<T> {
     return await fn();
   } catch (err) {
     return fail(err instanceof Error ? err.message : String(err));
+  }
+}
+
+async function confirm(question: string): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return /^y(es)?$/i.test((await rl.question(question)).trim());
+  } finally {
+    rl.close();
   }
 }
 
@@ -120,7 +131,19 @@ export function registerPlan(program: Command, ctx: () => Context) {
     .option("--yes-production", "confirm changes to protected environments")
     .action(async (id: string, opts: { yesProduction?: boolean }) => {
       const c = ctx();
-      const out = await orFail(() => approvePlan(c.ws, c.client, id, opts));
+      // The approval is the human step: an agent running this from a shell has no terminal to answer from.
+      if (!process.stdin.isTTY || !process.stdout.isTTY) {
+        fail(`Approving needs a person at an interactive terminal. Run \`devkit plan approve ${id}\` yourself, or approve it in VS Code.`);
+      }
+      const pending = getPlan(c.ws, id) ?? fail(`No plan ${id}.`);
+      if (pending.status === "pending") {
+        console.log(planDetails(pending));
+        if (!(await confirm("Apply this change to Flagsmith? [y/N] "))) {
+          console.log("Not applied.");
+          return;
+        }
+      }
+      const out = await orFail(() => approvePlan(c.ws, c.client, id, { ...opts, fingerprint: planFingerprint(pending) }));
       if (out.kind === "blocked") {
         console.error(pc.red(`Plan ${id} changes protected environment(s): ${out.protectedEnvs.join(", ")}.`));
         console.error(`Review it with \`devkit plan show ${id}\`, then re-run with --yes-production to apply.`);
