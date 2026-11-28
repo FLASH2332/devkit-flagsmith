@@ -1,0 +1,124 @@
+import type { Command } from "commander";
+import {
+  applyPlan,
+  getPlan,
+  listPlans,
+  planTouchesProtected,
+  setPlanStatus,
+  type FlagsmithClient,
+  type Plan,
+  type PlanStatus,
+  type Workspace,
+} from "@flagsmith-devkit/core";
+import type { Context, GlobalOptions } from "../context.js";
+import { fail, pc, printJson, table } from "../output/format.js";
+
+const STATUSES: PlanStatus[] = ["pending", "approved", "applied", "rejected", "failed"];
+
+const statusLabel = (s: PlanStatus): string =>
+  ({ pending: pc.yellow(s), approved: pc.cyan(s), applied: pc.green(s), rejected: pc.gray(s), failed: pc.red(s) })[s];
+
+const formatResult = (r: { action: number; ok: boolean; message: string }): string =>
+  r.ok ? pc.green(`✓ ${r.action + 1}. ${r.message}`) : pc.red(`✗ ${r.action + 1}. ${r.message}`);
+
+export function planListTable(plans: Plan[]): string {
+  const t = table(["id", "status", "title", "created", "source"]);
+  for (const p of plans) t.push([p.id, statusLabel(p.status), p.title, p.createdAt.slice(0, 16).replace("T", " "), p.source]);
+  return t.toString();
+}
+
+export function planDetails(plan: Plan): string {
+  const lines = [
+    pc.bold(plan.title),
+    `${pc.gray("id:")}      ${plan.id}`,
+    `${pc.gray("status:")}  ${statusLabel(plan.status)}`,
+    `${pc.gray("source:")}  ${plan.source}`,
+    `${pc.gray("created:")} ${plan.createdAt}`,
+    "",
+    pc.bold("Reason"),
+    plan.reason,
+    "",
+    pc.bold("Preview"),
+    plan.preview.trimEnd(),
+  ];
+  if (plan.evidence) lines.push("", pc.bold("Evidence"), plan.evidence.trimEnd());
+  if (plan.results?.length) lines.push("", pc.bold("Results"), ...plan.results.map(formatResult));
+  if (plan.error) lines.push("", pc.red(plan.error));
+  return lines.join("\n");
+}
+
+export type ApproveOutcome = { kind: "blocked"; protectedEnvs: string[] } | { kind: "done"; plan: Plan };
+
+/** Apply a plan unless it touches protected environments and the human did not pass --yes-production. */
+export async function approvePlan(
+  ws: Workspace,
+  client: FlagsmithClient,
+  id: string,
+  opts: { yesProduction?: boolean },
+): Promise<ApproveOutcome> {
+  const plan = getPlan(ws, id) ?? fail(`No plan ${id}.`);
+  const protectedEnvs = planTouchesProtected(ws, plan);
+  if (protectedEnvs.length && !opts.yesProduction) return { kind: "blocked", protectedEnvs };
+  return { kind: "done", plan: await applyPlan(ws, client, id, { confirmProtected: !!opts.yesProduction }) };
+}
+
+/** The agent-proposed change queue: list, inspect, approve (apply) or reject. Approving is the human step. */
+export function registerPlan(program: Command, ctx: () => Context) {
+  const json = () => program.opts<GlobalOptions>().json;
+  const plan = program.command("plan").description("Review and approve changes proposed by agents");
+
+  plan
+    .command("list")
+    .description("List plans")
+    .option("--status <status>", `filter by status (${STATUSES.join("|")})`)
+    .action((opts: { status?: string }) => {
+      if (opts.status && !STATUSES.includes(opts.status as PlanStatus)) fail(`Unknown status ${opts.status}.`);
+      const plans = listPlans(ctx().ws, opts.status as PlanStatus | undefined);
+      if (json()) return printJson(plans);
+      if (!plans.length) return console.log(pc.gray("No plans."));
+      console.log(planListTable(plans));
+    });
+
+  plan
+    .command("show <id>")
+    .description("Show a plan with its preview, evidence and results")
+    .action((id: string) => {
+      const p = getPlan(ctx().ws, id) ?? fail(`No plan ${id}.`);
+      if (json()) return printJson(p);
+      console.log(planDetails(p));
+    });
+
+  plan
+    .command("approve <id>")
+    .description("Apply a pending plan to Flagsmith")
+    .option("--yes-production", "confirm changes to protected environments")
+    .action(async (id: string, opts: { yesProduction?: boolean }) => {
+      const c = ctx();
+      const out = await approvePlan(c.ws, c.client, id, opts);
+      if (out.kind === "blocked") {
+        console.error(pc.red(`Plan ${id} changes protected environment(s): ${out.protectedEnvs.join(", ")}.`));
+        console.error(`Review it with \`devkit plan show ${id}\`, then re-run with --yes-production to apply.`);
+        process.exit(1);
+      }
+      const applied = out.plan;
+      if (json()) printJson(applied);
+      else {
+        for (const r of applied.results ?? []) console.log(formatResult(r));
+        console.log(applied.status === "applied" ? pc.green(`Plan ${id} applied.`) : pc.red(applied.error ?? `Plan ${id} ${applied.status}.`));
+      }
+      if (applied.status === "failed") process.exit(1);
+    });
+
+  plan
+    .command("reject <id>")
+    .description("Reject a pending plan")
+    .option("--reason <text>", "why it was rejected")
+    .action((id: string, opts: { reason?: string }) => {
+      const c = ctx();
+      const p = getPlan(c.ws, id) ?? fail(`No plan ${id}.`);
+      if (p.status !== "pending") fail(`Plan ${id} is ${p.status}; only pending plans can be rejected.`);
+      const rejected = setPlanStatus(c.ws, id, "rejected", opts.reason ? { error: `Rejected: ${opts.reason}` } : {});
+      if (json()) return printJson(rejected);
+      console.log(`Plan ${id} rejected.`);
+    });
+}

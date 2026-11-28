@@ -8,7 +8,11 @@ import { registerExperiments } from "./commands/experiments.js";
 import { registerFlags } from "./commands/flags.js";
 import { registerHealth } from "./commands/health.js";
 import { registerLocal } from "./commands/local.js";
+import { registerMcp } from "./commands/mcp.js";
+import { registerPlan } from "./commands/plan.js";
+import { registerProposeFeature } from "./commands/propose-feature.js";
 import { registerRefs } from "./commands/refs.js";
+import { registerReview } from "./commands/review.js";
 import { registerStale } from "./commands/stale.js";
 import { registerWatch } from "./commands/watch.js";
 import { Context, type GlobalOptions } from "./context.js";
@@ -36,6 +40,10 @@ registerCheck(program, ctx);
 registerCollisions(program, ctx);
 registerExperiments(program, ctx);
 registerWatch(program, ctx);
+registerPlan(program, ctx);
+registerReview(program, ctx);
+registerProposeFeature(program, ctx);
+registerMcp(program);
 
 program.parseAsync().catch((err: unknown) => {
   const known = err instanceof ConfigError || err instanceof FlagsmithApiError;

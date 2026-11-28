@@ -87,6 +87,10 @@ devkit experiments [sync]          experiment bundles; sync tags + missing flags
 devkit local set <key> <value>     force a value locally   (also: unset [key], list)
 devkit list | create <key> | toggle <key> -e <env> [--on|--off] [--yes] | delete <key>
 devkit watch --flag k --env prod --url <metric-url> --threshold 5
+devkit plan list|show|approve|reject   review agent proposals (approve [--yes-production])
+devkit review [--base main]        risk review of local changes (--fail-on, --no-model)
+devkit propose-feature <issue#>    flag + rollout + skeleton for a feature request (--file, --apply)
+devkit mcp                         start the Flag Agent MCP server (stdio)
 Global: -C <dir>, --refresh, --json
 ```
 
