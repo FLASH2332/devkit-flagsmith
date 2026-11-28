@@ -47,7 +47,7 @@ function explainClient(opts: { identity?: boolean; traits?: Record<string, unkno
     const path = String(url).replace("http://flagsmith.test/api/v1", "");
     let body: unknown = [];
     if (path.startsWith("/environments/p/identities/?q=")) body = opts.identity ? [{ id: 7, identifier: "user_1" }] : [];
-    else if (path.includes("/identities/7/traits/")) body = Object.entries(opts.traits ?? {}).map(([trait_key, trait_value]) => ({ trait_key, trait_value }));
+    else if (path.includes("/identities/7/traits/")) body = Object.entries(opts.traits ?? {}).map(([trait_key, v]) => ({ trait_key, string_value: String(v) }));
     else if (path.includes("/identities/7/featurestates/"))
       body = opts.override ? [{ id: 900, feature: 1, environment: 3, enabled: true, feature_state_value: null, identity: 7, feature_segment: null }] : [];
     else if (path.startsWith("/features/featurestates/?environment=3"))
