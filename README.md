@@ -63,8 +63,9 @@ Dashboard login for the local instance: see [`infra/flagsmith/seed/seed-data.ts`
 | 6 | **Environment diff** | `diff` | | ✓ |
 | 7 | **PR check**: comment, annotations, pass/fail | | | Action |
 | 8 | **Flag dependencies** (`flags.deps.yaml`) + `isEnabledWithDeps()` | `check` | warnings, tree | ✓ |
-| 9 | **CodeLens** rollout state per environment | | ✓ | |
+| 9 | **CodeLens**: state and rollout % per environment, last change, owner, expiry | | ✓ | |
 | 10 | **Environment switcher** | | status bar | |
+| 11 | **Expiry & ownership**: `// @flag-owner @alice @expires 2026-12-31` above a flag check | `health`, `check` | error/warning squiggles, hover, CodeLens | ✓ |
 | 12 | **Flag search palette** | `list` | `Ctrl+Alt+F` | |
 | 14 | **Experiment collision guard** + overlap matrix | `collisions` | webview | ✓ |
 | N1 | **Flag health dashboard** | `health` | tree colours | |
@@ -116,7 +117,7 @@ Local overrides are ignored when `NODE_ENV=production`.
 
 | File | Purpose |
 |---|---|
-| `.flagsmith-devkit.json` | `projectId`, `environments`, scan globs and extra call names, codegen targets, `stale.maxAgeDays` |
+| `.flagsmith-devkit.json` | `projectId`, `environments`, scan globs and extra call names, codegen targets, `stale.maxAgeDays`, `expiry.warnDays`, `ownership.required` |
 | `flags.deps.yaml` | `rules: [{ child, requires }]` |
 | `flags.experiments.yaml` | `experiments: [{ name, flags, owner, status, paths }]` |
 | `.flagsmith-local.json` | local overrides (gitignored) |

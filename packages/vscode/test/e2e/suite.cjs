@@ -65,5 +65,11 @@ exports.run = async function run() {
   results.push(`completion: ${completions.items.filter((i) => typeof i.label === "string" && i.detail).length} flag keys offered`);
   await vscode.commands.executeCommand("workbench.action.files.revert");
 
+  // 6. Expiry annotations (feature 11).
+  const checkout = vscode.Uri.file(path.join(root, "src", "CheckoutPage.tsx"));
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(checkout));
+  const expired = await until(() => vscode.languages.getDiagnostics(checkout).find((d) => d.message.includes("expired on")), "expiry diagnostic");
+  results.push(`expiry: ${expired.message}`);
+
   console.log("\nE2E RESULTS\n" + results.map((r) => "  ✔ " + r).join("\n"));
 };

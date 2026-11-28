@@ -5,11 +5,14 @@ import {
   createClient,
   getSnapshot,
   loadWorkspace,
+  mergeAnnotations,
+  scanAnnotations,
   readLocalOverrides,
   scanText,
   scanWorkspace,
   type Flag,
   type FlagHealth,
+  type FlagMeta,
   type FlagRef,
   type FlagSnapshot,
   type FlagsmithClient,
@@ -29,6 +32,8 @@ export class FlagStore implements vscode.Disposable {
   refs: FlagRef[] = [];
   local: LocalOverrides = {};
   health = new Map<string, FlagHealth>();
+  /** Owner / expiry from @flag-owner and @expires annotations. */
+  meta = new Map<string, FlagMeta>();
   error?: string;
 
   private client?: FlagsmithClient;
@@ -74,7 +79,10 @@ export class FlagStore implements vscode.Disposable {
     if (!this.ws || !this.client) return;
     try {
       this.snapshot = await getSnapshot(this.ws, this.client, { refresh: true });
-      if (opts.scan !== false) this.refs = await scanWorkspace(this.ws.root, this.ws.config, this.keys());
+      if (opts.scan !== false) {
+        this.refs = await scanWorkspace(this.ws.root, this.ws.config, this.keys());
+        this.meta = mergeAnnotations(await scanAnnotations(this.ws.root, this.ws.config, this.refs));
+      }
       this.local = readLocalOverrides(this.ws.root);
       this.health = new Map(computeHealth(this.snapshot, this.refs, this.ws.config.stale.maxAgeDays).map((h) => [h.flag, h]));
       this.error = undefined;
@@ -161,6 +169,12 @@ export class FlagStore implements vscode.Disposable {
     clearInterval(this.timer);
     this.emitter.dispose();
   }
+}
+
+/** Days until a YYYY-MM-DD date (negative = past). */
+export function daysUntil(date: string): number {
+  const today = Date.parse(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - today) / 86_400_000);
 }
 
 export function ago(iso: string | null | undefined): string {

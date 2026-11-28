@@ -11,6 +11,13 @@ export { ConfigError, dashboardFlagUrl, findUp, loadDotEnv, loadWorkspace, type 
 
 export { callPattern, toConstName } from "./scanner/patterns.js";
 export { groupByKey, scanText, scanWorkspace, type FlagRef, type ScanOptions } from "./scanner/scan.js";
+export {
+  mergeAnnotations,
+  parseAnnotations,
+  scanAnnotations,
+  type FlagAnnotation,
+  type FlagMeta,
+} from "./scanner/annotations.js";
 
 export { CACHE_FILE, getSnapshot, type SnapshotOptions } from "./cache/cache.js";
 
@@ -41,3 +48,4 @@ export { runChecks, type CheckReport } from "./checks.js";
 
 export { editDistance, suggestKeys } from "./analysis/suggest.js";
 export { runCodegen, type CodegenResult, type CodegenSummary } from "./codegen/write.js";
+export { checkExpiry, type ExpiryOptions } from "./analysis/expiry.js";

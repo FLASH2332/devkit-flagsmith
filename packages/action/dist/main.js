@@ -41269,6 +41269,8 @@ var DevkitConfigSchema = external_exports.object({
     constName: external_exports.string().default("FLAGS")
   }).default({}),
   stale: external_exports.object({ maxAgeDays: external_exports.number().int().positive().default(90) }).default({}),
+  expiry: external_exports.object({ warnDays: external_exports.number().int().nonnegative().default(7) }).default({}),
+  ownership: external_exports.object({ required: external_exports.boolean().default(false) }).default({}),
   cache: external_exports.object({ ttlSeconds: external_exports.number().int().nonnegative().default(30) }).default({}),
   watch: external_exports.object({ intervalSeconds: external_exports.number().int().positive().default(15) }).default({})
 });
@@ -41453,6 +41455,68 @@ function groupByKey(refs) {
   return map;
 }
 
+// ../core/src/scanner/annotations.ts
+var import_promises2 = require("fs/promises");
+var import_fast_glob2 = __toESM(require_out4(), 1);
+var OWNER = new RegExp(`@flag-owner\\s+(?:(${FLAG_KEY})\\s+)?(@?[\\w.\\-@]+)`, "g");
+var EXPIRES = new RegExp(`@expires\\s+(?:(${FLAG_KEY})\\s+)?(\\d{4}-\\d{2}-\\d{2})`, "g");
+var COMMENT = /(\/\/|#|\/\*|\*|<!--)/;
+function parseAnnotations(text, file, refs) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  const nextKey = (lineNo) => refs.find((r) => r.line >= lineNo && r.line <= lineNo + 3)?.key;
+  lines.forEach((text2, i) => {
+    const commentAt = text2.search(COMMENT);
+    if (commentAt < 0 || !text2.includes("@")) return;
+    const comment = text2.slice(commentAt);
+    const lineNo = i + 1;
+    const byKey = /* @__PURE__ */ new Map();
+    const get = (key) => {
+      const k = key ?? nextKey(lineNo);
+      if (!k) return void 0;
+      let a = byKey.get(k);
+      if (!a) byKey.set(k, a = { key: k, file, line: lineNo });
+      return a;
+    };
+    for (const m of comment.matchAll(OWNER)) {
+      const [key, owner] = m[2] && m[1] && !m[1].startsWith("@") ? [m[1], m[2]] : [void 0, m[2] ?? m[1]];
+      const a = get(key);
+      if (a && owner) a.owner = owner;
+    }
+    for (const m of comment.matchAll(EXPIRES)) {
+      const a = get(m[1]);
+      if (a) a.expires = m[2];
+    }
+    out.push(...byKey.values());
+  });
+  return out;
+}
+function mergeAnnotations(annotations) {
+  const map = /* @__PURE__ */ new Map();
+  for (const a of annotations) {
+    const meta = map.get(a.key) ?? { owners: [] };
+    if (a.owner && !meta.owners.includes(a.owner)) meta.owners.push(a.owner);
+    if (a.expires && (!meta.expires || a.expires < meta.expires)) {
+      meta.expires = a.expires;
+      meta.at = { file: a.file, line: a.line };
+    }
+    map.set(a.key, meta);
+  }
+  return map;
+}
+async function scanAnnotations(root, config, refs) {
+  const files = await (0, import_fast_glob2.default)(config.scan.include, { cwd: root, ignore: config.scan.exclude });
+  const refsByFile = /* @__PURE__ */ new Map();
+  for (const r of refs) refsByFile.set(r.file, [...refsByFile.get(r.file) ?? [], r]);
+  const results = await Promise.all(
+    files.map(async (file) => {
+      const text = await (0, import_promises2.readFile)(`${root}/${file}`, "utf8");
+      return text.includes("@flag-owner") || text.includes("@expires") ? parseAnnotations(text, file, refsByFile.get(file) ?? []) : [];
+    })
+  );
+  return results.flat();
+}
+
 // ../core/src/cache/cache.ts
 var import_node_fs2 = require("fs");
 var import_node_path2 = require("path");
@@ -41606,13 +41670,13 @@ function checkDependencies(snapshot, deps) {
 }
 
 // ../core/src/analysis/collisions.ts
-var import_fast_glob2 = __toESM(require_out4(), 1);
+var import_fast_glob3 = __toESM(require_out4(), 1);
 async function detectCollisions(root, exp, refs) {
   const running = exp.experiments.filter((e) => e.status === "running");
   const footprint = {};
   for (const e of running) {
     const files = new Set(refs.filter((r) => e.flags.includes(r.key)).map((r) => r.file));
-    if (e.paths.length) for (const f of await (0, import_fast_glob2.default)(e.paths, { cwd: root })) files.add(f);
+    if (e.paths.length) for (const f of await (0, import_fast_glob3.default)(e.paths, { cwd: root })) files.add(f);
     footprint[e.name] = [...files].sort();
   }
   const collisions = [];
@@ -41638,16 +41702,69 @@ async function detectCollisions(root, exp, refs) {
 var import_node_fs3 = require("fs");
 var import_node_path3 = require("path");
 
+// ../core/src/analysis/expiry.ts
+function checkExpiry(snapshot, refs, annotations, opts) {
+  const findings = [];
+  const meta = mergeAnnotations(annotations);
+  const byKey = groupByKey(refs);
+  const today = (/* @__PURE__ */ new Date((opts.now ?? /* @__PURE__ */ new Date()).toISOString().slice(0, 10) + "T00:00:00Z")).getTime();
+  for (const [key, m] of meta) {
+    if (!m.expires) continue;
+    const days = Math.round((Date.parse(`${m.expires}T00:00:00Z`) - today) / DAY_MS);
+    const owner = m.owners.length ? ` (owner ${m.owners.join(", ")})` : "";
+    const keyRefs = byKey.get(key) ?? [];
+    if (days < 0) {
+      findings.push({
+        check: "expired",
+        severity: "error",
+        flag: key,
+        message: `"${key}" expired on ${m.expires}${owner}. Remove the flag or extend @expires.`,
+        refs: keyRefs.length ? keyRefs : void 0
+      });
+    } else if (days <= opts.warnDays) {
+      findings.push({
+        check: "expired",
+        severity: "warning",
+        flag: key,
+        message: `"${key}" expires ${days === 0 ? "today" : `in ${days} day${days === 1 ? "" : "s"}`} (${m.expires})${owner}.`,
+        refs: keyRefs.length ? keyRefs : void 0
+      });
+    }
+  }
+  if (opts.requireOwner) {
+    const flagOwners = new Map(snapshot.flags.map((f) => [f.name, f.owners]));
+    for (const [key, keyRefs] of byKey) {
+      if (!flagOwners.has(key)) continue;
+      if ((meta.get(key)?.owners.length ?? 0) > 0 || (flagOwners.get(key)?.length ?? 0) > 0) continue;
+      findings.push({
+        check: "ownership",
+        severity: "warning",
+        flag: key,
+        message: `"${key}" has no owner. Add "// @flag-owner ${key} @someone" or set an owner in Flagsmith.`,
+        refs: keyRefs
+      });
+    }
+  }
+  return findings;
+}
+
 // ../core/src/checks.ts
 async function runChecks(ws, snapshot, refs) {
   const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
   const from = envs.at(-2);
   const to = envs.at(-1);
-  const collisions = await detectCollisions(ws.root, ws.experiments, refs);
+  const [collisions, annotations] = await Promise.all([
+    detectCollisions(ws.root, ws.experiments, refs),
+    scanAnnotations(ws.root, ws.config, refs)
+  ]);
   const findings = [
     ...findStale(snapshot, refs, { maxAgeDays: ws.config.stale.maxAgeDays }),
     ...checkDependencies(snapshot, ws.deps).findings,
     ...collisions.findings,
+    ...checkExpiry(snapshot, refs, annotations, {
+      warnDays: ws.config.expiry.warnDays,
+      requireOwner: ws.config.ownership.required
+    }),
     ...from && to ? envDiffFindings(snapshot, from, to) : []
   ];
   const order = { error: 0, warning: 1, info: 2 };

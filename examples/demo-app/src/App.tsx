@@ -3,6 +3,7 @@ import { FLAGS } from "./flags.generated";
 import { isFeatureEnabled } from "./flags";
 
 export function App() {
+  // @flag-owner @dana @expires 2026-12-02
   const theme = isFeatureEnabled("dark_mode") ? "dark" : "light";
   const showBeta = isFeatureEnabled("beta_dashboard");
   const showCharts = isFeatureEnabled(FLAGS.BETA_DASHBOARD_CHARTS);

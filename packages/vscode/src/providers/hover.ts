@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { dashboardFlagUrl, suggestKeys } from "@flagsmith-devkit/core";
-import { ago, type FlagStore } from "../state.js";
+import { ago, daysUntil, type FlagStore } from "../state.js";
 
 export const cmdLink = (command: string, args: unknown[]) =>
   `command:${command}?${encodeURIComponent(JSON.stringify(args))}`;
@@ -43,6 +43,16 @@ export function registerHover(store: FlagStore): vscode.Disposable {
       const local = store.local[flag.name];
       if (local !== undefined) {
         md.appendMarkdown(`\n$(beaker) **Local override:** \`${JSON.stringify(local)}\` (from .flagsmith-local.json)\n`);
+      }
+      const meta = store.meta.get(flag.name);
+      if (meta?.owners.length || meta?.expires) {
+        const parts: string[] = [];
+        if (meta.owners.length) parts.push(`$(person) owner ${meta.owners.join(", ")}`);
+        if (meta.expires) {
+          const days = daysUntil(meta.expires);
+          parts.push(`$(watch) expires ${meta.expires}${days < 0 ? " **(expired)**" : days <= 7 ? ` (in ${days}d)` : ""}`);
+        }
+        md.appendMarkdown(`\n${parts.join(" · ")}\n`);
       }
       const health = store.health.get(flag.name);
       if (health) {

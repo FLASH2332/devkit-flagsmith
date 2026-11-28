@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { FlagStore } from "../state.js";
+import { daysUntil, type FlagStore } from "../state.js";
 
 export const MISSING_FLAG = "missing-flag";
 
@@ -38,6 +38,23 @@ export function registerDiagnostics(store: FlagStore): vscode.Disposable {
         d.tags = [vscode.DiagnosticTag.Deprecated];
         d.source = "Flagsmith DevKit";
         diagnostics.push(d);
+      }
+      const meta = store.meta.get(ref.key);
+      if (meta?.expires) {
+        const days = daysUntil(meta.expires);
+        const warnDays = store.ws?.config.expiry.warnDays ?? 7;
+        const owner = meta.owners.length ? ` Owner: ${meta.owners.join(", ")}.` : "";
+        if (days < 0 || days <= warnDays) {
+          const d = new vscode.Diagnostic(
+            range,
+            days < 0
+              ? `"${ref.key}" expired on ${meta.expires}.${owner} Remove the flag or extend @expires.`
+              : `"${ref.key}" expires ${days === 0 ? "today" : `in ${days} day${days === 1 ? "" : "s"}`} (${meta.expires}).${owner}`,
+            days < 0 ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning,
+          );
+          d.source = "Flagsmith DevKit";
+          diagnostics.push(d);
+        }
       }
       const off = parentsOff.get(ref.key);
       if (off) {

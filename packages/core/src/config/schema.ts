@@ -39,6 +39,8 @@ export const DevkitConfigSchema = z.object({
     })
     .default({}),
   stale: z.object({ maxAgeDays: z.number().int().positive().default(90) }).default({}),
+  expiry: z.object({ warnDays: z.number().int().nonnegative().default(7) }).default({}),
+  ownership: z.object({ required: z.boolean().default(false) }).default({}),
   cache: z.object({ ttlSeconds: z.number().int().nonnegative().default(30) }).default({}),
   watch: z.object({ intervalSeconds: z.number().int().positive().default(15) }).default({}),
 });

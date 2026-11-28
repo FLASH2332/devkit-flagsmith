@@ -1,6 +1,7 @@
 import { getValue, isFeatureEnabled } from "./flags";
 
 export function CheckoutPage() {
+  // @flag-owner @alice @expires 2026-11-20
   const newCheckout = isFeatureEnabled("new_checkout");
   const buttonColour = isFeatureEnabled("checkout_button") ? String(getValue("checkout_button")) : "blue";
   const showPricingGrid = isFeatureEnabled("checkout_pricing");

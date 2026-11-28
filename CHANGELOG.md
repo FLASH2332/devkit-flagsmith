@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `devkit codegen` now uses the shared `runCodegen()` and reports unchanged files.
 
 ### Added
+- Flag expiry and ownership (feature 11): `@flag-owner` and `@expires` comment annotations, keyed or placed above a flag check. `devkit check` and the Action report expired flags as errors and flags expiring within `expiry.warnDays` as warnings, and can optionally require an owner. `devkit health` gains Owner and Expires columns, and VS Code shows them as diagnostics, in the hover and in CodeLens.
 - `pnpm bootstrap` starts and seeds Flagsmith in one command, and `pnpm flagsmith:reset` wipes the local database.
 - Rollout % per environment, computed from percentage-split segment overrides, in `devkit diff`, the hover table and CodeLens. The hover also lists segment override names.
 - "Last changed by" from the Flagsmith audit log when the instance exposes it. CodeLens falls back to the flag owner on open-source self-hosted instances, which show 0 days of audit history.
