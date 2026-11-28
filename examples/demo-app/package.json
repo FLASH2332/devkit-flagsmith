@@ -6,7 +6,8 @@
   "scripts": {
     "devkit": "tsx ../../packages/cli/src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "metrics": "node scripts/metrics-server.mjs"
   },
   "dependencies": {
     "@flagsmith-devkit/sdk": "workspace:*",

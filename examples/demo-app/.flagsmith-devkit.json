@@ -24,5 +24,37 @@
   },
   "stale": {
     "maxAgeDays": 90
+  },
+  "watch": {
+    "intervalSeconds": 5,
+    "rules": [
+      {
+        "flag": "new_checkout",
+        "env": "staging",
+        "url": "http://localhost:4999/new_checkout",
+        "metric": "error_rate",
+        "offAbove": 5,
+        "onBelow": 1,
+        "samples": 3
+      },
+      {
+        "flag": "beta_dashboard",
+        "env": "production",
+        "url": "http://localhost:4999/beta_dashboard",
+        "metric": "error_rate",
+        "offAbove": 5,
+        "onBelow": 1,
+        "samples": 3
+      },
+      {
+        "flag": "dark_mode",
+        "env": "production",
+        "url": "http://localhost:4999/dark_mode",
+        "metric": "error_rate",
+        "offAbove": 5,
+        "onBelow": 1,
+        "samples": 3
+      }
+    ]
   }
 }
