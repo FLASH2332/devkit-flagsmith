@@ -7,7 +7,7 @@ export { computeRollout, segmentPercent } from "./api/rollout.js";
 export { createFlag, deleteFlag, fetchSnapshot, listFeatures, setFlagEnabled } from "./api/flags.js";
 
 export * from "./config/schema.js";
-export { ConfigError, dashboardFlagUrl, findUp, loadDotEnv, loadWorkspace, type Workspace } from "./config/load.js";
+export { ConfigError, dashboardFlagUrl, findUp, loadDotEnv, loadWorkspace, parseExperiments, type Workspace } from "./config/load.js";
 
 export { callPattern, toConstName } from "./scanner/patterns.js";
 export { groupByKey, scanText, scanWorkspace, type FlagRef, type ScanOptions } from "./scanner/scan.js";
@@ -44,8 +44,11 @@ export {
   writeLocalOverrides,
 } from "./local/overrides.js";
 
-export { runChecks, type CheckReport } from "./checks.js";
+export { runChecks, type CheckOptions, type CheckReport } from "./checks.js";
 
 export { editDistance, suggestKeys } from "./analysis/suggest.js";
 export { runCodegen, type CodegenResult, type CodegenSummary } from "./codegen/write.js";
 export { checkExpiry, type ExpiryOptions } from "./analysis/expiry.js";
+export { guardRunningExperiments, type GuardInput } from "./analysis/experiment-guard.js";
+export { EXPERIMENT_TAG_PREFIX, syncExperiments, type SyncAction } from "./experiments/sync.js";
+export { gitChangedFiles, gitFileAtBase, gitRoot } from "./git/git.js";

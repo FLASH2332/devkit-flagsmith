@@ -55,7 +55,7 @@ Dashboard login for the local instance: see [`infra/flagsmith/seed/seed-data.ts`
 | # | Feature | CLI | VS Code | CI |
 |---|---|:-:|:-:|:-:|
 | 1a | **Type-safe codegen**: TS/Python constants; stale flags marked `@deprecated` | `codegen` | regenerate command | `codegen --check` |
-| 1b | **Experiment bundles**: `EXPERIMENTS` + typed `experimentFlags()` helper | ✓ | | |
+| 1b | **Experiment bundles**: `EXPERIMENTS` + typed `experimentFlags()` helper, `exp:<name>` tags in Flagsmith, guard against editing running experiments | `experiments [sync]` | | `check --base` |
 | 2 | **Code references** on any git host, including `FLAGS.X` aliases | `refs` | tree view, find usages | |
 | 3 | **Stale detection**: missing keys, unused flags, fully rolled-out flags | `stale` | squiggles and hints | ✓ |
 | 4 | **Hover and toggle** | `toggle` | hover table | |
@@ -76,12 +76,13 @@ Dashboard login for the local instance: see [`infra/flagsmith/seed/seed-data.ts`
 
 ```
 devkit health                      per-flag age, envs, refs, verdict
-devkit check [--fail-on warning]   all checks (what CI runs)
+devkit check [--fail-on warning] [--base origin/main]   all checks (what CI runs)
 devkit stale                       missing / unused / stale flags
 devkit diff [staging production]   flags that differ between environments
 devkit refs [key]                  code references
 devkit codegen [--check]           write typed constants
 devkit collisions                  experiment overlap matrix
+devkit experiments [sync]          experiment bundles; sync tags + missing flags to Flagsmith
 devkit local set <key> <value>     force a value locally   (also: unset [key], list)
 devkit list | create <key> | toggle <key> -e <env> [--on|--off] | delete <key>
 devkit watch --flag k --env prod --url <metric-url> --threshold 5

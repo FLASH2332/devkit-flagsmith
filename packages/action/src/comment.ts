@@ -10,7 +10,9 @@ const TITLE: Record<string, string> = {
   unused: "Unused flags",
   stale: "Stale flags",
   "env-diff": "Environment drift",
-  expired: "Expired flags",
+  expired: "Expired or expiring flags",
+  ownership: "Flags without an owner",
+  "experiment-edit": "Running experiments changed by this PR",
 };
 
 const esc = (s: string) => s.replace(/\|/g, "\\|");

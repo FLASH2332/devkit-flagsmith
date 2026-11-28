@@ -71,6 +71,17 @@ export function loadDotEnv(start: string): void {
   }
 }
 
+/** Parse flags.experiments.yaml text (e.g. from git at the PR base). */
+export function parseExperiments(text: string): ExperimentsFile {
+  let data: unknown;
+  try {
+    data = parseYaml(text) ?? {};
+  } catch (err) {
+    throw new ConfigError(`Cannot parse ${EXPERIMENTS_FILE}: ${(err as Error).message}`);
+  }
+  return parseWith(ExperimentsFileSchema, data, EXPERIMENTS_FILE);
+}
+
 export interface Workspace {
   /** Directory containing .flagsmith-devkit.json. */
   root: string;

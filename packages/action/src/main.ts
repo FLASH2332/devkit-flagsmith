@@ -36,7 +36,16 @@ async function run(): Promise<void> {
   const ws = loadWorkspace(workdir);
   const snapshot = await getSnapshot(ws, createClient(ws), { refresh: true });
   const refs = await scanWorkspace(ws.root, ws.config, snapshot.flags.map((f) => f.name));
-  const report = await runChecks(ws, snapshot, refs);
+  // Guard running experiments against edits: compare with the PR base (needs fetch-depth: 0).
+  const baseRef = core.getInput("base-ref") || github.context.payload.pull_request?.base?.sha || undefined;
+  let report;
+  try {
+    report = await runChecks(ws, snapshot, refs, { baseRef });
+  } catch (err) {
+    const reason = (err as Error).message.split(/\r?\n/)[0];
+    core.warning(`Experiment guard skipped (${reason}). Use actions/checkout with fetch-depth: 0.`);
+    report = await runChecks(ws, snapshot, refs);
+  }
 
   // Inline annotations on the changed files.
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();

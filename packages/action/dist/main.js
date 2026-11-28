@@ -34695,15 +34695,15 @@ var require_pattern = __commonJS({
     exports2.removeDuplicateSlashes = removeDuplicateSlashes;
     function partitionAbsoluteAndRelative(patterns) {
       const absolute = [];
-      const relative2 = [];
+      const relative3 = [];
       for (const pattern of patterns) {
         if (isAbsolute(pattern)) {
           absolute.push(pattern);
         } else {
-          relative2.push(pattern);
+          relative3.push(pattern);
         }
       }
-      return [absolute, relative2];
+      return [absolute, relative3];
     }
     exports2.partitionAbsoluteAndRelative = partitionAbsoluteAndRelative;
     function isAbsolute(pattern) {
@@ -37016,7 +37016,7 @@ var require_out4 = __commonJS({
 });
 
 // src/main.ts
-var import_node_path5 = require("path");
+var import_node_path6 = require("path");
 var core = __toESM(require_core());
 var github = __toESM(require_github());
 
@@ -41351,6 +41351,15 @@ function loadDotEnv(start) {
     if (process.env[key] === void 0) process.env[key] = value;
   }
 }
+function parseExperiments(text) {
+  let data;
+  try {
+    data = (0, import_yaml.parse)(text) ?? {};
+  } catch (err) {
+    throw new ConfigError(`Cannot parse ${EXPERIMENTS_FILE}: ${err.message}`);
+  }
+  return parseWith(ExperimentsFileSchema, data, EXPERIMENTS_FILE);
+}
 function loadWorkspace(cwd = process.cwd()) {
   const configPath = findUp(CONFIG_FILE, cwd);
   if (!configPath) {
@@ -41748,8 +41757,75 @@ function checkExpiry(snapshot, refs, annotations, opts) {
   return findings;
 }
 
+// ../core/src/analysis/experiment-guard.ts
+var same = (a, b) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
+function guardRunningExperiments(input) {
+  const findings = [];
+  if (!input.base) return findings;
+  const headByName = new Map(input.head.experiments.map((e) => [e.name, e]));
+  const changed = new Set(input.changedFiles);
+  for (const before of input.base.experiments.filter((e) => e.status === "running")) {
+    const after = headByName.get(before.name);
+    if (!after) {
+      findings.push({
+        check: "experiment-edit",
+        severity: "warning",
+        message: `Running experiment "${before.name}" was removed from flags.experiments.yaml. Mark it "status: done" instead so its history stays visible.`
+      });
+      continue;
+    }
+    if (after.status !== "running") continue;
+    if (!same(before.flags, after.flags)) {
+      const added = after.flags.filter((f) => !before.flags.includes(f));
+      const removed = before.flags.filter((f) => !after.flags.includes(f));
+      const diff = [added.length ? `added ${added.join(", ")}` : "", removed.length ? `removed ${removed.join(", ")}` : ""].filter(Boolean).join("; ");
+      findings.push({
+        check: "experiment-edit",
+        severity: "error",
+        message: `Experiment "${before.name}" is running but its flag bundle changed (${diff}). That invalidates its results: end it (status: done) and start a new one.`
+      });
+    }
+    const touched = (input.footprint[before.name] ?? []).filter((f) => changed.has(f));
+    if (touched.length) {
+      findings.push({
+        check: "experiment-edit",
+        severity: "warning",
+        message: `This PR changes ${touched.join(", ")}, used by running experiment "${before.name}"${before.owner ? ` (owner ${before.owner})` : ""}. Code changes mid-experiment can skew its results.`,
+        refs: input.refs.filter((r) => touched.includes(r.file) && before.flags.includes(r.key))
+      });
+    }
+  }
+  return findings;
+}
+
+// ../core/src/git/git.ts
+var import_node_child_process = require("child_process");
+var import_node_path4 = require("path");
+function git(cwd, args) {
+  return (0, import_node_child_process.execFileSync)("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+function gitRoot(dir) {
+  return git(dir, ["rev-parse", "--show-toplevel"]).trim();
+}
+function gitChangedFiles(dir, base) {
+  const root = gitRoot(dir);
+  const mergeBase = git(dir, ["merge-base", base, "HEAD"]).trim();
+  const out = git(dir, ["diff", "--name-only", mergeBase]);
+  return out.split(/\r?\n/).filter(Boolean).map((f) => (0, import_node_path4.relative)(dir, `${root}/${f}`).replace(/\\/g, "/")).filter((f) => !f.startsWith(".."));
+}
+function gitFileAtBase(dir, base, file) {
+  const root = gitRoot(dir);
+  const mergeBase = git(dir, ["merge-base", base, "HEAD"]).trim();
+  const path = (0, import_node_path4.relative)(root, `${dir}/${file}`).replace(/\\/g, "/");
+  try {
+    return git(dir, ["show", `${mergeBase}:${path}`]);
+  } catch {
+    return void 0;
+  }
+}
+
 // ../core/src/checks.ts
-async function runChecks(ws, snapshot, refs) {
+async function runChecks(ws, snapshot, refs, opts = {}) {
   const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
   const from = envs.at(-2);
   const to = envs.at(-1);
@@ -41767,16 +41843,28 @@ async function runChecks(ws, snapshot, refs) {
     }),
     ...from && to ? envDiffFindings(snapshot, from, to) : []
   ];
+  if (opts.baseRef) {
+    const baseText = gitFileAtBase(ws.root, opts.baseRef, EXPERIMENTS_FILE);
+    findings.push(
+      ...guardRunningExperiments({
+        base: baseText === void 0 ? void 0 : parseExperiments(baseText),
+        head: ws.experiments,
+        changedFiles: gitChangedFiles(ws.root, opts.baseRef),
+        footprint: collisions.footprint,
+        refs
+      })
+    );
+  }
   const order = { error: 0, warning: 1, info: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
   const counts = { error: 0, warning: 0, info: 0 };
   for (const f of findings) counts[f.severity]++;
-  return { findings, collisions, counts };
+  return { findings, collisions, counts, baseRef: opts.baseRef };
 }
 
 // ../core/src/codegen/write.ts
 var import_node_fs4 = require("fs");
-var import_node_path4 = require("path");
+var import_node_path5 = require("path");
 
 // src/comment.ts
 var MARKER = "<!-- flagsmith-devkit-report -->";
@@ -41788,7 +41876,9 @@ var TITLE = {
   unused: "Unused flags",
   stale: "Stale flags",
   "env-diff": "Environment drift",
-  expired: "Expired flags"
+  expired: "Expired or expiring flags",
+  ownership: "Flags without an owner",
+  "experiment-edit": "Running experiments changed by this PR"
 };
 var esc = (s) => s.replace(/\|/g, "\\|");
 function location(f, linkBase) {
@@ -41851,7 +41941,7 @@ async function upsertComment(token, body) {
   else await octokit.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
 }
 async function run() {
-  const workdir = (0, import_node_path5.resolve)(core.getInput("working-directory") || ".");
+  const workdir = (0, import_node_path6.resolve)(core.getInput("working-directory") || ".");
   const failOn = core.getInput("fail-on") || "error";
   if (!(failOn in RANK)) throw new Error(`fail-on must be error, warning or info (got ${failOn})`);
   const apiUrl = core.getInput("flagsmith-api-url");
@@ -41864,18 +41954,26 @@ async function run() {
   const ws = loadWorkspace(workdir);
   const snapshot = await getSnapshot(ws, createClient(ws), { refresh: true });
   const refs = await scanWorkspace(ws.root, ws.config, snapshot.flags.map((f) => f.name));
-  const report = await runChecks(ws, snapshot, refs);
+  const baseRef = core.getInput("base-ref") || github.context.payload.pull_request?.base?.sha || void 0;
+  let report;
+  try {
+    report = await runChecks(ws, snapshot, refs, { baseRef });
+  } catch (err) {
+    const reason = err.message.split(/\r?\n/)[0];
+    core.warning(`Experiment guard skipped (${reason}). Use actions/checkout with fetch-depth: 0.`);
+    report = await runChecks(ws, snapshot, refs);
+  }
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
   for (const f of report.findings) {
     const r = f.refs?.[0];
-    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path5.relative)(repoRoot, (0, import_node_path5.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
+    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path6.relative)(repoRoot, (0, import_node_path6.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
     if (f.severity === "error") core.error(f.message, props);
     else if (f.severity === "warning") core.warning(f.message, props);
     else core.notice(f.message, props);
   }
   const passed = !report.findings.some((f) => RANK[f.severity] <= RANK[failOn]);
   const pr = github.context.payload.pull_request;
-  const relDir = (0, import_node_path5.relative)(repoRoot, ws.root).replace(/\\/g, "/");
+  const relDir = (0, import_node_path6.relative)(repoRoot, ws.root).replace(/\\/g, "/");
   const linkBase = pr ? `${github.context.serverUrl}/${github.context.repo.owner}/${github.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}` : void 0;
   const body = renderComment(report, { passed, failOn, linkBase });
   await core.summary.addRaw(body).write();

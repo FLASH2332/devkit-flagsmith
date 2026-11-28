@@ -11,11 +11,12 @@ export function registerCheck(program: Command, ctx: () => Context) {
     .command("check")
     .description("Run all checks: missing/unused/stale flags, dependencies, experiment collisions, env drift")
     .option("--fail-on <severity>", "exit 1 on findings at or above: error | warning | info", "error")
-    .action(async (opts: { failOn: string }) => {
+    .option("--base <ref>", "git ref of the PR base (e.g. origin/main): also guard running experiments against edits")
+    .action(async (opts: { failOn: string; base?: string }) => {
       if (!(opts.failOn in RANK)) fail(`--fail-on must be error, warning or info`);
       const c = ctx();
       const { snapshot, refs } = await c.load();
-      const report = await runChecks(c.ws, snapshot, refs);
+      const report = await runChecks(c.ws, snapshot, refs, { baseRef: opts.base });
       if (c.opts.json) printJson(report);
       else {
         if (report.findings.length) printFindings(report.findings);
