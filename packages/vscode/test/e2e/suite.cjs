@@ -93,5 +93,10 @@ exports.run = async function run() {
   assert.ok(generated.getText().includes("dark_mode on"), "generated combinations");
   results.push(`testgen: opened ${path.basename(generated.uri.fsPath)}`);
 
+  // 9. Create-experiment flow is registered (its input boxes can't be driven headless; core is unit-tested).
+  const commands = await vscode.commands.getCommands(true);
+  for (const id of ["flagsmithDevkit.createExperiment", "flagsmithDevkit.generateTests"]) assert.ok(commands.includes(id), id);
+  results.push("createExperiment + generateTests commands registered");
+
   console.log("\nE2E RESULTS\n" + results.map((r) => "  ✔ " + r).join("\n"));
 };

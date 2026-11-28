@@ -23948,10 +23948,10 @@ var require_identity = __commonJS({
     var NODE_TYPE = /* @__PURE__ */ Symbol.for("yaml.node.type");
     var isAlias = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === ALIAS;
     var isDocument = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === DOC;
-    var isMap = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === MAP;
+    var isMap2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === MAP;
     var isPair = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === PAIR;
     var isScalar = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SCALAR;
-    var isSeq = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SEQ;
+    var isSeq2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SEQ;
     function isCollection(node) {
       if (node && typeof node === "object")
         switch (node[NODE_TYPE]) {
@@ -23984,11 +23984,11 @@ var require_identity = __commonJS({
     exports2.isAlias = isAlias;
     exports2.isCollection = isCollection;
     exports2.isDocument = isDocument;
-    exports2.isMap = isMap;
+    exports2.isMap = isMap2;
     exports2.isNode = isNode;
     exports2.isPair = isPair;
     exports2.isScalar = isScalar;
-    exports2.isSeq = isSeq;
+    exports2.isSeq = isSeq2;
   }
 });
 
@@ -28096,9 +28096,9 @@ var require_resolve_flow_collection = __commonJS({
     var blockMsg = "Block collections are not allowed within flow collections";
     var isBlock = (token) => token && (token.type === "block-map" || token.type === "block-seq");
     function resolveFlowCollection({ composeNode, composeEmptyNode }, ctx, fc, onError, tag) {
-      const isMap = fc.start.source === "{";
-      const fcName = isMap ? "flow map" : "flow sequence";
-      const NodeClass = tag?.nodeClass ?? (isMap ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
+      const isMap2 = fc.start.source === "{";
+      const fcName = isMap2 ? "flow map" : "flow sequence";
+      const NodeClass = tag?.nodeClass ?? (isMap2 ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
       const coll = new NodeClass(ctx.schema);
       coll.flow = true;
       const atRoot = ctx.atRoot;
@@ -28134,7 +28134,7 @@ var require_resolve_flow_collection = __commonJS({
             offset = props.end;
             continue;
           }
-          if (!isMap && ctx.options.strict && utilContainsNewline.containsNewline(key))
+          if (!isMap2 && ctx.options.strict && utilContainsNewline.containsNewline(key))
             onError(
               key,
               // checked by containsNewline()
@@ -28174,7 +28174,7 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap && !sep && !props.found) {
+        if (!isMap2 && !sep && !props.found) {
           const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
@@ -28197,7 +28197,7 @@ var require_resolve_flow_collection = __commonJS({
             startOnNewline: false
           });
           if (valueProps.found) {
-            if (!isMap && !props.found && ctx.options.strict) {
+            if (!isMap2 && !props.found && ctx.options.strict) {
               if (sep)
                 for (const st of sep) {
                   if (st === valueProps.found)
@@ -28229,7 +28229,7 @@ var require_resolve_flow_collection = __commonJS({
           const pair = new Pair.Pair(keyNode, valueNode);
           if (ctx.options.keepSourceTokens)
             pair.srcToken = collItem;
-          if (isMap) {
+          if (isMap2) {
             const map = coll;
             if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
               onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
@@ -28245,7 +28245,7 @@ var require_resolve_flow_collection = __commonJS({
           offset = valueNode ? valueNode.range[2] : valueProps.end;
         }
       }
-      const expectedEnd = isMap ? "}" : "]";
+      const expectedEnd = isMap2 ? "}" : "]";
       const [ce, ...ee] = fc.end;
       let cePos = offset;
       if (ce?.source === expectedEnd)
@@ -31146,7 +31146,7 @@ var require_public_api = __commonJS({
         return docs;
       return Object.assign([], { empty: true }, composer$1.streamInfo());
     }
-    function parseDocument(source, options = {}) {
+    function parseDocument2(source, options = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
       const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options);
@@ -31172,7 +31172,7 @@ var require_public_api = __commonJS({
       } else if (options === void 0 && reviver && typeof reviver === "object") {
         options = reviver;
       }
-      const doc = parseDocument(src, options);
+      const doc = parseDocument2(src, options);
       if (!doc)
         return null;
       doc.warnings.forEach((warning2) => log.warn(doc.options.logLevel, warning2));
@@ -31208,7 +31208,7 @@ var require_public_api = __commonJS({
     }
     exports2.parse = parse2;
     exports2.parseAllDocuments = parseAllDocuments;
-    exports2.parseDocument = parseDocument;
+    exports2.parseDocument = parseDocument2;
     exports2.stringify = stringify;
   }
 });
@@ -37016,7 +37016,7 @@ var require_out4 = __commonJS({
 });
 
 // src/main.ts
-var import_node_path7 = require("path");
+var import_node_path8 = require("path");
 var core = __toESM(require_core());
 var github = __toESM(require_github());
 
@@ -41279,7 +41279,22 @@ var DevkitConfigSchema = external_exports.object({
     /** Module that exports mockFlags (the DevKit SDK, or your own wrapper). */
     sdkImport: external_exports.string().default("@flagsmith-devkit/sdk")
   }).default({}),
-  watch: external_exports.object({ intervalSeconds: external_exports.number().int().positive().default(15) }).default({})
+  watch: external_exports.object({
+    intervalSeconds: external_exports.number().int().positive().default(15),
+    /** Metric rules for `devkit suggest` and `devkit watch --rule <flag>`. */
+    rules: external_exports.array(
+      external_exports.object({
+        flag: external_exports.string(),
+        env: external_exports.string(),
+        url: external_exports.string().url(),
+        /** JSON field (dot path) holding the value; ignored if the endpoint returns a bare number. */
+        metric: external_exports.string().default("value"),
+        offAbove: external_exports.number().optional(),
+        onBelow: external_exports.number().optional(),
+        samples: external_exports.number().int().positive().default(3)
+      })
+    ).default([])
+  }).default({})
 });
 var DepsFileSchema = external_exports.object({
   rules: external_exports.array(
@@ -42033,6 +42048,11 @@ var import_node_crypto = require("crypto");
 var import_node_fs5 = require("fs");
 var import_node_path6 = require("path");
 
+// ../core/src/experiments/create.ts
+var import_node_fs6 = require("fs");
+var import_node_path7 = require("path");
+var import_yaml2 = __toESM(require_dist(), 1);
+
 // src/comment.ts
 var MARKER = "<!-- flagsmith-devkit-report -->";
 var ICON = { error: "\u{1F534}", warning: "\u{1F7E1}", info: "\u{1F535}" };
@@ -42130,7 +42150,7 @@ async function upsertComment(token, body) {
   else await octokit.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
 }
 async function run() {
-  const workdir = (0, import_node_path7.resolve)(core.getInput("working-directory") || ".");
+  const workdir = (0, import_node_path8.resolve)(core.getInput("working-directory") || ".");
   const failOn = core.getInput("fail-on") || "error";
   if (!(failOn in RANK)) throw new Error(`fail-on must be error, warning or info (got ${failOn})`);
   const apiUrl = core.getInput("flagsmith-api-url");
@@ -42155,14 +42175,14 @@ async function run() {
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
   for (const f of report.findings) {
     const r = f.refs?.[0];
-    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path7.relative)(repoRoot, (0, import_node_path7.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
+    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path8.relative)(repoRoot, (0, import_node_path8.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
     if (f.severity === "error") core.error(f.message, props);
     else if (f.severity === "warning") core.warning(f.message, props);
     else core.notice(f.message, props);
   }
   const passed = !report.findings.some((f) => RANK[f.severity] <= RANK[failOn]);
   const pr = github.context.payload.pull_request;
-  const relDir = (0, import_node_path7.relative)(repoRoot, ws.root).replace(/\\/g, "/");
+  const relDir = (0, import_node_path8.relative)(repoRoot, ws.root).replace(/\\/g, "/");
   const linkBase = pr ? `${github.context.serverUrl}/${github.context.repo.owner}/${github.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}` : void 0;
   const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
   const combinations = collisionGroups(report.collisions.collisions).map((g) => previewCombinations(snapshot, ws.experiments, g, envs));

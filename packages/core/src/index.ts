@@ -79,3 +79,4 @@ export {
   type ThresholdDecision,
   type ThresholdRule,
 } from "./analysis/threshold.js";
+export { addExperiment, ExperimentError, normaliseExperiment, previewNewExperiment, type NewExperiment } from "./experiments/create.js";

@@ -1,17 +1,21 @@
 import * as vscode from "vscode";
 import {
+  addExperiment,
   createFlag,
   dashboardFlagUrl,
   detectCollisions,
   ensureGitignored,
   parseOverrideValue,
   planFlagTests,
+  previewNewExperiment,
   runCodegen,
-  testTargets,
-  writeFlagTests,
   setFlagEnabled,
   setLocalOverride,
+  syncExperiments,
+  testTargets,
   unsetLocalOverride,
+  writeFlagTests,
+  type NewExperiment,
 } from "@flagsmith-devkit/core";
 import type { FlagStore } from "../state.js";
 import { showOverlap } from "../ui/overlap-webview.js";
@@ -182,6 +186,86 @@ export function registerCommands(store: FlagStore): vscode.Disposable {
     }),
 
     reg("showOverlap", () => showOverlap(store)),
+
+    // Create-experiment flow: name → flags → owner → collision check (offer a layer) → write, sync, regenerate.
+    reg("createExperiment", async (preselect?: string) => {
+      if (!store.ws || !store.snapshot) return;
+      const existing = store.ws.experiments.experiments.map((e) => e.name);
+      const name = await vscode.window.showInputBox({
+        title: "New experiment (1/4): name",
+        prompt: "Experiment name",
+        placeHolder: "checkout_copy_test",
+        validateInput: (v) =>
+          !/^[A-Za-z0-9_-]+$/.test(v) ? "Letters, digits, _ and - only" : existing.includes(v) ? "An experiment with this name already exists" : null,
+      });
+      if (!name) return;
+
+      const NEW = "$(add) New flag…";
+      const picks = await vscode.window.showQuickPick(
+        [
+          { label: NEW, description: "create one or more new flags (off)", key: "" },
+          ...store.keys().map((k) => ({
+            label: k,
+            key: k,
+            description: `${store.flag(k)?.states[store.env]?.enabled ? "on" : "off"} in ${store.env}`,
+            picked: k === preselect,
+          })),
+        ],
+        { title: "New experiment (2/4): flags", canPickMany: true, placeHolder: "Flags this experiment bundles" },
+      );
+      if (!picks) return;
+      const flags = picks.filter((p) => p.key).map((p) => p.key);
+      if (picks.some((p) => p.label === NEW)) {
+        const extra = await vscode.window.showInputBox({ title: "New flag keys", prompt: "Comma-separated, e.g. checkout_copy" });
+        if (extra === undefined) return;
+        flags.push(...extra.split(",").map((s) => s.trim()).filter(Boolean));
+      }
+      if (!flags.length) return void vscode.window.showWarningMessage("An experiment needs at least one flag.");
+
+      const owner = await vscode.window.showInputBox({ title: "New experiment (3/4): owner", prompt: "Owner (optional)", placeHolder: "@alice" });
+      if (owner === undefined) return;
+      const status = await vscode.window.showQuickPick(["running", "draft"], { title: "New experiment (4/4): status" });
+      if (!status) return;
+
+      const def: NewExperiment = { name, flags, owner: owner || undefined, status: status as "running" | "draft" };
+      const collisions = (await previewNewExperiment(store.ws, store.refs, def)).filter((c) => !c.layer);
+      if (collisions.length) {
+        const others = collisions.map((c) => (c.a === name ? c.b : c.a));
+        const where = [...new Set(collisions.flatMap((c) => [...c.components.map((n) => `<${n}>`), ...c.routes, ...c.files]))].join(", ");
+        const choice = await vscode.window.showWarningMessage(
+          `"${name}" overlaps ${others.join(", ")} on ${where}. Users could get both experiments at once.`,
+          { modal: true },
+          "Put in a layer…",
+          "Create anyway",
+        );
+        if (!choice) return;
+        if (choice === "Put in a layer…") {
+          const suggested = store.ws.experiments.experiments.find((e) => others.includes(e.name))?.layer ?? others[0]!.split("_")[0];
+          const layer = await vscode.window.showInputBox({
+            prompt: `Layer shared with ${others.join(", ")} (add them to it too in flags.experiments.yaml)`,
+            value: suggested,
+            validateInput: (v) => (/^[A-Za-z0-9_-]+$/.test(v) ? null : "Letters, digits, _ and - only"),
+          });
+          if (!layer) return;
+          def.layer = layer;
+        }
+      }
+
+      const file = addExperiment(store.ws.root, def);
+      await store.reload(); // re-reads flags.experiments.yaml
+      const ws = store.ws!;
+      const actions = await syncExperiments(store.api, ws.config.projectId, ws.experiments);
+      await store.refresh();
+      if (ws.config.codegen.typescript || ws.config.codegen.python) runCodegen(ws, store.snapshot!, store.refs);
+      const created = actions.filter((a) => a.kind === "create-flag").map((a) => a.flag);
+      const open = await vscode.window.showInformationMessage(
+        `Experiment "${name}" created${created.length ? `; new flags (off): ${created.join(", ")}` : ""}.`,
+        "Open flags.experiments.yaml",
+        "Generate tests",
+      );
+      if (open === "Open flags.experiments.yaml") await vscode.window.showTextDocument(vscode.Uri.file(file));
+      if (open === "Generate tests") await vscode.commands.executeCommand("flagsmithDevkit.generateTests", undefined, name);
+    }),
 
     // Test generation: every flag combination for each code path.
     reg("generateTests", async (key?: string, experiment?: string) => {
