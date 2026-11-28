@@ -154,6 +154,46 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "default": 15
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "flag": {
+                "type": "string"
+              },
+              "env": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "metric": {
+                "type": "string",
+                "default": "value"
+              },
+              "offAbove": {
+                "type": "number"
+              },
+              "onBelow": {
+                "type": "number"
+              },
+              "samples": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "default": 3
+              }
+            },
+            "required": [
+              "flag",
+              "env",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          "default": []
         }
       },
       "additionalProperties": false,

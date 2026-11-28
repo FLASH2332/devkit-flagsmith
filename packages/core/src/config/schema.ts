@@ -51,7 +51,26 @@ export const DevkitConfigSchema = z.object({
       sdkImport: z.string().default("@flagsmith-devkit/sdk"),
     })
     .default({}),
-  watch: z.object({ intervalSeconds: z.number().int().positive().default(15) }).default({}),
+  watch: z
+    .object({
+      intervalSeconds: z.number().int().positive().default(15),
+      /** Metric rules for `devkit suggest` and `devkit watch --rule <flag>`. */
+      rules: z
+        .array(
+          z.object({
+            flag: z.string(),
+            env: z.string(),
+            url: z.string().url(),
+            /** JSON field (dot path) holding the value; ignored if the endpoint returns a bare number. */
+            metric: z.string().default("value"),
+            offAbove: z.number().optional(),
+            onBelow: z.number().optional(),
+            samples: z.number().int().positive().default(3),
+          }),
+        )
+        .default([]),
+    })
+    .default({}),
 });
 export type DevkitConfig = z.infer<typeof DevkitConfigSchema>;
 

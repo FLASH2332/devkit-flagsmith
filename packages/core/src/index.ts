@@ -72,3 +72,10 @@ export {
   type TestgenResult,
   type TestTarget,
 } from "./codegen/tests.js";
+export {
+  evaluateThreshold,
+  readMetric,
+  validateRule,
+  type ThresholdDecision,
+  type ThresholdRule,
+} from "./analysis/threshold.js";
