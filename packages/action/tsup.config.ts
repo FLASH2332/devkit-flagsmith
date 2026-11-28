@@ -6,7 +6,7 @@ export default defineConfig({
   outDir: "dist",
   format: ["cjs"],
   platform: "node",
-  target: "node20",
+  target: "node24",
   noExternal: [/.*/],
   outExtension: () => ({ js: ".js" }),
   clean: true,

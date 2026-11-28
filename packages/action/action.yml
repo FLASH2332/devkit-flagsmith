@@ -37,5 +37,5 @@ outputs:
     description: JSON array of all findings
 
 runs:
-  using: node20
+  using: node24
   main: dist/main.js

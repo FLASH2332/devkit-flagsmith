@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Changed
+- The Action now runs on Node 24 (`runs.using: node24`), and the workflows use `actions/checkout@v5`, `actions/setup-node@v5` and Corepack instead of `pnpm/action-setup`. This removes GitHub's Node 20 deprecation warning.
+- Environment-drift findings mention partial rollouts, e.g. "off in production (25% rollout)".
 - `devkit watch` exits with code 2 when it trips the kill switch, and refreshes the flag cache. Tested against a local metric endpoint: it disabled the flag once `error_rate` crossed the threshold.
 - `devkit toggle` asks for confirmation (or `--yes`) before changing a `prod*` environment, because Flagsmith's open-source Admin API does not enforce change-request approvals.
 - Feature states now come from `/features/featurestates/`, because `/environments/{key}/featurestates/` leaves out segment overrides.
