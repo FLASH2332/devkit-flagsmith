@@ -1,0 +1,49 @@
+import type { FlagsmithClient } from "./client.js";
+import type { ApiFeatureSegment, ApiFeatureState, ApiSegment } from "./types.js";
+
+export async function listSegments(client: FlagsmithClient, projectId: number): Promise<ApiSegment[]> {
+  return client.list<ApiSegment>(`/projects/${projectId}/segments/?page_size=100`);
+}
+
+export interface SegmentOverrideInput {
+  environmentId: number;
+  featureId: number;
+  segmentId: number;
+  enabled: boolean;
+  value?: string | number | boolean | null;
+}
+
+/**
+ * Create or update the override of `featureId` for `segmentId` in one environment.
+ * Flagsmith models this as a feature-segment (priority holder) plus a feature state pointing at it.
+ */
+export async function upsertSegmentOverride(client: FlagsmithClient, input: SegmentOverrideInput): Promise<void> {
+  const { environmentId, featureId, segmentId, enabled, value } = input;
+  const existing = await client.list<ApiFeatureSegment>(
+    `/features/feature-segments/?environment=${environmentId}&feature=${featureId}`,
+  );
+  let fs = existing.find((s) => s.segment === segmentId);
+  if (!fs) {
+    fs = await client.request<ApiFeatureSegment>("POST", `/features/feature-segments/`, {
+      feature: featureId,
+      segment: segmentId,
+      environment: environmentId,
+    });
+  }
+  const states = await client.list<ApiFeatureState>(
+    `/features/featurestates/?environment=${environmentId}&feature=${featureId}&page_size=100`,
+  );
+  const state = states.find((s) => s.feature_segment === fs!.id);
+  const body: Record<string, unknown> = { enabled };
+  if (value !== undefined) body.feature_state_value = value;
+  if (state) {
+    await client.request("PATCH", `/features/featurestates/${state.id}/`, body);
+  } else {
+    await client.request("POST", `/features/featurestates/`, {
+      ...body,
+      feature: featureId,
+      environment: environmentId,
+      feature_segment: fs.id,
+    });
+  }
+}

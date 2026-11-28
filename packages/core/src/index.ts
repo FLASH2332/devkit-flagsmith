@@ -4,7 +4,9 @@ export { FlagsmithApiError, FlagsmithClient, type ClientOptions } from "./api/cl
 export { listEnvironments, listFeatureStates } from "./api/environments.js";
 export { fetchLastChanges } from "./api/audit.js";
 export { computeRollout, segmentPercent } from "./api/rollout.js";
-export { createFlag, deleteFlag, fetchSnapshot, listFeatures, setFlagEnabled } from "./api/flags.js";
+export { createFlag, deleteFlag, fetchSnapshot, listFeatures, setFlagEnabled, setFlagValue, updateFlag } from "./api/flags.js";
+export { listSegments, upsertSegmentOverride, type SegmentOverrideInput } from "./api/segments.js";
+export { findIdentity, identityOverrides, identityTraits, type IdentityRef } from "./api/identities.js";
 
 export * from "./config/schema.js";
 export { ConfigError, dashboardFlagUrl, findUp, loadDotEnv, loadWorkspace, parseExperiments, type Workspace } from "./config/load.js";
@@ -53,3 +55,41 @@ export { checkExpiry, type ExpiryOptions } from "./analysis/expiry.js";
 export { guardRunningExperiments, type GuardInput } from "./analysis/experiment-guard.js";
 export { EXPERIMENT_TAG_PREFIX, syncExperiments, type SyncAction } from "./experiments/sync.js";
 export { gitChangedFiles, gitFileAtBase, gitRoot } from "./git/git.js";
+
+// --- Agent (Track 2) ---
+export * from "./plans/types.js";
+export { createPlan, getPlan, listPlans, plansDir, PLANS_DIR, setPlanStatus } from "./plans/store.js";
+export { applyPlan, planTouchesProtected } from "./plans/apply.js";
+export { renderPlanPreview } from "./plans/preview.js";
+export {
+  createLlm,
+  DEFAULT_LLM_BASE_URL,
+  DEFAULT_LLM_MODEL,
+  extractJson,
+  GITHUB_MODELS_BASE_URL,
+  LlmClient,
+  llmConfigFromEnv,
+  type LlmConfig,
+} from "./llm/client.js";
+export { evaluateSegment, explainFlagForIdentity, type ExplainOptions, type FlagExplanation } from "./agent/explain.js";
+export { hygieneReport } from "./agent/hygiene.js";
+export { whatsLive } from "./agent/whats-live.js";
+export { incidentSuspects, rolloutHealth, type IncidentSuspect, type RolloutHealth } from "./agent/incident.js";
+export {
+  experimentReadout,
+  readExperimentResults,
+  type ExperimentReadout,
+  type ExperimentResult,
+  type ExperimentVariant,
+} from "./agent/experiments.js";
+export { listFeatureRequests, repoFromRemote, type FeatureRequest } from "./agent/github.js";
+export { gitDiff, riskScan, suggestFlagName, trimDiff, type RiskFinding } from "./agent/risk.js";
+export { renderReviewMarkdown, reviewChanges, type ReviewResult } from "./agent/review.js";
+export {
+  proposeFeature,
+  removeFlagWithModel,
+  renderFeatureProposal,
+  wrapWithModel,
+  type FeatureProposal,
+  type IssueInput,
+} from "./agent/feature.js";

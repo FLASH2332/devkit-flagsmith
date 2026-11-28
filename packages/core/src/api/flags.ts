@@ -99,3 +99,25 @@ export async function setFlagEnabled(
 export async function deleteFlag(client: FlagsmithClient, projectId: number, featureId: number): Promise<void> {
   await client.request("DELETE", `/projects/${projectId}/features/${featureId}/`);
 }
+
+/** Set a flag's value (remote config) in one environment. */
+export async function setFlagValue(
+  client: FlagsmithClient,
+  envKey: string,
+  featureStateId: number,
+  value: string | number | boolean | null,
+): Promise<ApiFeatureState> {
+  return client.request<ApiFeatureState>("PATCH", `/environments/${envKey}/featurestates/${featureStateId}/`, {
+    feature_state_value: value,
+  });
+}
+
+/** Update flag metadata (description). */
+export async function updateFlag(
+  client: FlagsmithClient,
+  projectId: number,
+  featureId: number,
+  patch: { description?: string },
+): Promise<ApiFeature> {
+  return client.request<ApiFeature>("PATCH", `/projects/${projectId}/features/${featureId}/`, patch);
+}

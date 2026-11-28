@@ -162,3 +162,5 @@ vite.config.ts.timestamp-*
 .flagsmith-local.json
 .devkit-cache.json
 *.vsix
+.flagsmith-devkit/
+.superpowers/

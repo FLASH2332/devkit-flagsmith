@@ -44,6 +44,33 @@ export const DevkitConfigSchema = z.object({
   ownership: z.object({ required: z.boolean().default(false) }).default({}),
   cache: z.object({ ttlSeconds: z.number().int().nonnegative().default(30) }).default({}),
   watch: z.object({ intervalSeconds: z.number().int().positive().default(15) }).default({}),
+  /** Applying an agent plan that touches one of these needs an extra confirmation. */
+  protectedEnvironments: z.array(z.string()).default(["production"]),
+  /** Team flag conventions, checked by the agent's hygiene report. */
+  conventions: z
+    .object({
+      namePattern: z.string().default("^[a-z][a-z0-9_]*$"),
+      requireDescription: z.boolean().default(true),
+      requireOwner: z.boolean().default(false),
+      maxAgeDays: z.number().int().positive().optional(),
+    })
+    .default({}),
+  /** Paths the risk scan treats as sensitive. */
+  risk: z
+    .object({
+      sensitivePaths: z
+        .array(z.string())
+        .default(["**/payment*/**", "**/billing/**", "**/auth/**", "**/*migration*/**", "**/pricing/**", "**/checkout/**"]),
+    })
+    .default({}),
+  github: z
+    .object({
+      /** owner/name; derived from the git remote when unset. */
+      repo: z.string().optional(),
+      featureLabel: z.string().default("feature"),
+    })
+    .default({}),
+  experimentResults: z.object({ file: z.string().default("flags.experiments.results.json") }).default({}),
 });
 export type DevkitConfig = z.infer<typeof DevkitConfigSchema>;
 

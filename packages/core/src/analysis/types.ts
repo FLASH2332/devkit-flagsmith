@@ -11,7 +11,9 @@ export type CheckId =
   | "collision"
   | "expired"
   | "ownership"
-  | "experiment-edit";
+  | "experiment-edit"
+  | "hygiene"
+  | "risk";
 
 /** One problem reported by any check. The CLI, Action and VS Code all render these. */
 export interface Finding {
