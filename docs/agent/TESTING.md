@@ -2,18 +2,34 @@
 
 Things to check in the end-of-build test session. Add to this as features land.
 
+## Live results (Nov 28, self-hosted Flagsmith 2.295.2, branch `agents-test`)
+
+Passed, driven through the bundled MCP server and applied with the same core call VS Code uses:
+- Read tools: `list_flags`, `get_flag`, `find_references`, `stale_report`, `env_diff`, `hygiene_report`, `whats_live`, `experiment_readout`, `risk_scan`, `incident_suspects`, `rollout_health` (fake metrics endpoint), `explain_flag_for_identity` for a segment match, an identity override and the default.
+- Propose then apply, read back from Flagsmith: create, toggle, set value, segment override (new and update), update description, kill switch, delete. Production plans were refused without confirmation.
+- Segment override values (string, number, boolean) reach the SDK endpoint with the right type.
+- CLI: `plan approve` refuses without a terminal, `plan reject`, `review --no-model` flags `src/payments/charge.ts`, `propose-feature` without a model, `check`, `testgen --check`, `suggest`.
+
+Bugs found live and fixed on `agents`:
+- Segment override values were rejected (400): they must be sent as a typed object.
+- Updating a segment override failed (500) without `feature`, `environment` and `feature_segment` in the body.
+- "Why this flag?" ignored traits (the admin API returns typed value fields), so segment matches were missed.
+- "Why this flag?" bucketed percentage rollouts with the wrong key.
+
+Not tested yet: everything in VS Code, `devkit plan approve` in an interactive terminal, any run with a model, GitHub Actions and GitHub feature requests.
+
 ## Setup
-- [ ] `pnpm bootstrap` brings up self-hosted Flagsmith and seeds it
+- [x] `pnpm bootstrap` brings up self-hosted Flagsmith and seeds it
 
 ## Plans and approval (core)
-- [ ] A plan applied against live self-hosted Flagsmith toggles the flag (check the dashboard)
-- [ ] `segment_override` action creates a feature-segment + override on self-hosted (endpoint shapes `/features/feature-segments/`, `/features/featurestates/` unverified live)
-- [ ] `create_flag` with `enableIn: ["development"]` ends up on in development only
-- [ ] Identity lookup `/environments/{key}/identities/?q=` and traits endpoint work on self-hosted
+- [x] A plan applied against live self-hosted Flagsmith toggles the flag (check the dashboard)
+- [x] `segment_override` action creates a feature-segment + override on self-hosted (endpoint shapes `/features/feature-segments/`, `/features/featurestates/` unverified live)
+- [x] `create_flag` with `enableIn: ["development"]` ends up on in development only
+- [x] Identity lookup `/environments/{key}/identities/?q=` and traits endpoint work on self-hosted
 
 ## Read-side agent analysis
-- [ ] `explainFlagForIdentity` against live self-hosted Flagsmith: an identity with a trait matching a segment override reports `segment`, one with an identity override reports `identity_override`
-- [ ] PERCENTAGE_SPLIT bucketing (md5 of `segmentId,identityKey`, `% 9999 / 9998 * 100`, `<=` threshold) matches what the Flagsmith engine returns for the same identity; if it disagrees, the step text already says "percentage bucket (approximate)"
+- [x] `explainFlagForIdentity` against live self-hosted Flagsmith: an identity with a trait matching a segment override reports `segment`, one with an identity override reports `identity_override`
+- [x] PERCENTAGE_SPLIT bucketing matches the live engine (40 of 40 identities on the seeded 25% rollout), hashing `<environment key>_<identifier>`
 - [ ] `whatsLive` lists the flags that are on per environment and, run inside this repo, includes git commits that mention a flag key
 - [ ] `rolloutHealth` against a real metric endpoint returning `{on:{error_rate},off:{error_rate}}`
 - [ ] `listFeatureRequests` against a real GitHub repo with a `feature` label (with and without a token)
@@ -56,7 +72,7 @@ Things to check in the end-of-build test session. Add to this as features land.
 
 ## CLI agent commands
 - [ ] `devkit plan list` / `plan show <id>` after an agent proposal: table with id, status, title, created, source; `show` prints reason, preview, evidence
-- [ ] `devkit plan approve <id>` against live Flagsmith: per-action `✓` lines, plan becomes `applied`, the dashboard shows the change; a failing action prints `✗`, the plan is `failed` and the exit code is 1
+- [ ] `devkit plan approve <id>` in your own terminal (it shows the plan and asks y/N) against live Flagsmith: per-action `✓` lines, plan becomes `applied`, the dashboard shows the change; a failing action prints `✗`, the plan is `failed` and the exit code is 1
 - [ ] A plan touching a protected environment (e.g. production): `plan approve <id>` names the environments and exits 1 with nothing changed; `--yes-production` applies it
 - [ ] `devkit plan reject <id> --reason "..."` marks it `rejected`; approving it afterwards is refused
 - [ ] `devkit propose-feature <issue#>` with Ollama (`DEVKIT_LLM_BASE_URL=http://localhost:11434/v1`, `DEVKIT_LLM_MODEL=...`, `DEVKIT_LLM_API_KEY=ollama`, plus `GITHUB_TOKEN` for private repos) prints the proposal; without a model it prints `No model configured (set DEVKIT_LLM_API_KEY)` and exits 0

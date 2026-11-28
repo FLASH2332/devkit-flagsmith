@@ -33,9 +33,9 @@
 | 6 CLI | Done, reviewed, fixed |
 | 7 GitHub Action | Done, reviewed, fixed (live GitHub runs not tested) |
 | 8 VS Code | Done, reviewed, fixed (UI needs a human check) |
-| 9 Demo data and docs | Demo data and README done; test results pending |
-| Whole-branch review | Done; fixes committed in 2b5061b. Open: segment-override value format (confirm live) |
-| Live testing | In progress, on branch `agents-test` |
+| 9 Demo data and docs | Done |
+| Whole-branch review | Done; fixes committed in 2b5061b. Segment-override format confirmed and fixed live |
+| Live testing | MCP, plans and CLI passed on `agents-test`; VS Code, model and GitHub runs pending (`docs/agent/TESTING.md`) |
 
 Changes from the plan:
 - `devkit plan approve` needs an interactive terminal and a y/N confirmation, so an agent cannot approve its own plan.
