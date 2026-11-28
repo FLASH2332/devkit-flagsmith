@@ -67,7 +67,7 @@ Dashboard login for the local instance: see [`infra/flagsmith/seed/seed-data.ts`
 | 10 | **Environment switcher** | | status bar | |
 | 11 | **Expiry & ownership**: `// @flag-owner @alice @expires 2026-12-31` above a flag check | `health`, `check` | error/warning squiggles, hover, CodeLens | ✓ |
 | 12 | **Flag search palette** | `list` | `Ctrl+Alt+F` | |
-| 14 | **Experiment collision guard** + overlap matrix | `collisions` | webview | ✓ |
+| 14 | **Experiment collision guard**: shared files, components and routes; mutually exclusive `layer`s; combination preview of what users actually see | `collisions [--combos]` | webview | ✓ |
 | N1 | **Flag health dashboard** | `health` | tree colours | |
 | N2 | **Local overrides** (`.flagsmith-local.json`, gitignored) + SDK wrapper | `local set/unset` | status bar, hover | |
 | N3 | **Kill switch**: disable a flag when a metric breaches a threshold | `watch` | | |
@@ -81,10 +81,10 @@ devkit stale                       missing / unused / stale flags
 devkit diff [staging production]   flags that differ between environments
 devkit refs [key]                  code references
 devkit codegen [--check]           write typed constants
-devkit collisions                  experiment overlap matrix
+devkit collisions [--combos]       experiment overlap matrix + flag combinations per env
 devkit experiments [sync]          experiment bundles; sync tags + missing flags to Flagsmith
 devkit local set <key> <value>     force a value locally   (also: unset [key], list)
-devkit list | create <key> | toggle <key> -e <env> [--on|--off] | delete <key>
+devkit list | create <key> | toggle <key> -e <env> [--on|--off] [--yes] | delete <key>
 devkit watch --flag k --env prod --url <metric-url> --threshold 5
 Global: -C <dir>, --refresh, --json
 ```

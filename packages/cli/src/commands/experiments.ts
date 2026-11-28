@@ -13,6 +13,8 @@ const describeAction = (a: SyncAction): string => {
       return `tag ${pc.bold(a.flag!)} with ${a.tag}`;
     case "untag-flag":
       return `remove tag ${a.tag} from ${pc.bold(a.flag!)}`;
+    case "create-segment":
+      return `create layer segment ${pc.bold(a.segment!)} for ${a.experiment}`;
   }
 };
 

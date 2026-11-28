@@ -6,12 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Changed
+- `devkit toggle` asks for confirmation (or `--yes`) before changing a `prod*` environment, because Flagsmith's open-source Admin API does not enforce change-request approvals.
 - Feature states now come from `/features/featurestates/`, because `/environments/{key}/featurestates/` leaves out segment overrides.
 - The seed only patches flags whose state differs, so "changed" times stay meaningful.
 - Missing-key findings now include a "did you mean" suggestion in the CLI, the PR comment and the annotations.
 - `devkit codegen` now uses the shared `runCodegen()` and reports unchanged files.
 
 ### Added
+- Collision guard (feature 14) also detects shared components (inferred from the component enclosing each flag check) and routes (declared, or inferred from `app/` and `pages/` files). New `devkit collisions` command file.
+- Experiment layers (14b): `layer:` in `flags.experiments.yaml` makes experiments mutually exclusive, so their overlap is reported as info. Codegen emits `LAYERS` and a deterministic `layerTraits(identity)`, and `experiments sync` creates the `layer_<layer>__<experiment>` trait segments.
+- Combination preview (14c): `devkit collisions --combos`, the PR comment and the VS Code overlap view show which flag combinations users get in each environment, based on rollout %.
+- Study checks for layers (trait timing, identity overrides, unenforced approvals, audit visibility) recorded in `docs/RESEARCH.md`.
 - JSON Schemas for `.flagsmith-devkit.json`, `flags.deps.yaml` and `flags.experiments.yaml`, generated from the zod schemas (`pnpm --filter @flagsmith-devkit/core schemas`). The extension registers them so editors validate and autocomplete these files, and CI checks the schemas are current.
 - `devkit experiments` lists experiments with each flag's state per environment and the files they touch. `devkit experiments sync [--dry-run]` creates missing experiment flags, tags each flag `exp:<name>` in Flagsmith and regenerates types.
 - Running-experiment guard: `devkit check --base <ref>` and the Action (which defaults to the PR base) report an error when a running experiment's flag bundle changes, and a warning when a PR edits files a running experiment uses or removes a running experiment without marking it done.

@@ -10,7 +10,7 @@ export * from "./config/schema.js";
 export { ConfigError, dashboardFlagUrl, findUp, loadDotEnv, loadWorkspace, parseExperiments, type Workspace } from "./config/load.js";
 
 export { callPattern, toConstName } from "./scanner/patterns.js";
-export { groupByKey, scanText, scanWorkspace, type FlagRef, type ScanOptions } from "./scanner/scan.js";
+export { enclosingComponent, groupByKey, scanText, scanWorkspace, type FlagRef, type ScanOptions } from "./scanner/scan.js";
 export {
   mergeAnnotations,
   parseAnnotations,
@@ -28,7 +28,8 @@ export { findStale, type StaleOptions } from "./analysis/stale.js";
 export { diffEnvironments, envDiffFindings, rolloutSuffix, type EnvDiffRow } from "./analysis/env-diff.js";
 export { checkDependencies, dependencyMap, type DepViolation } from "./analysis/deps.js";
 export { computeHealth, type FlagHealth, type HealthVerdict } from "./analysis/health.js";
-export { detectCollisions, type Collision, type CollisionReport } from "./analysis/collisions.js";
+export { detectCollisions, routeForFile, type Collision, type CollisionReport, type Surface } from "./analysis/collisions.js";
+export { collisionGroups, previewCombinations, type ComboPreview, type ComboRow } from "./analysis/combinations.js";
 
 export { buildCodegenInput, type CodegenInput } from "./codegen/shared.js";
 export { generateTypeScript } from "./codegen/typescript.js";

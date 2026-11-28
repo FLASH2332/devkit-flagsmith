@@ -72,6 +72,15 @@ export const ExperimentsFileSchema = z.object({
         status: z.enum(["draft", "running", "done"]).default("running"),
         /** Extra paths (globs) the experiment touches, on top of files referencing its flags. */
         paths: z.array(z.string()).default([]),
+        /** Components the experiment changes (inferred from flag checks too). */
+        components: z.array(z.string()).default([]),
+        /** Routes the experiment changes, e.g. /checkout (inferred from app/ and pages/ files too). */
+        routes: z.array(z.string()).default([]),
+        /**
+         * Mutually exclusive layer. Experiments in the same layer never run on the same user:
+         * each identity is hashed into one experiment of the layer and gets the trait layer_<layer>=<experiment>.
+         */
+        layer: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
       }),
     )
     .default([]),

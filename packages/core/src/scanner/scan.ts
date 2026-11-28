@@ -17,6 +17,20 @@ export interface FlagRef {
   snippet: string;
   /** `call` = string literal in a flag call; `alias` = generated constant like FLAGS.NEW_CHECKOUT. */
   kind: "call" | "alias";
+  /** Enclosing component / class (PascalCase function, const or class), if any. */
+  component?: string;
+}
+
+const COMPONENT_DECL =
+  /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+([A-Z][A-Za-z0-9_]*)|class\s+([A-Z][A-Za-z0-9_]*)|(?:const|let)\s+([A-Z][A-Za-z0-9_]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:memo|forwardRef|async|\(|function|[a-z_]\w*\s*=>))/;
+
+/** Nearest PascalCase function/class/const declared above `lineIdx` (0-based). */
+export function enclosingComponent(lines: string[], lineIdx: number): string | undefined {
+  for (let i = lineIdx; i >= 0 && i >= lineIdx - 300; i--) {
+    const m = COMPONENT_DECL.exec(lines[i]!);
+    if (m) return m[1] ?? m[2] ?? m[3];
+  }
+  return undefined;
 }
 
 export interface ScanOptions {
@@ -50,7 +64,8 @@ export function scanText(text: string, file: string, opts: ScanOptions = {}): Fl
   const lines = text.split(/\r?\n/);
   const push = (key: string, offset: number, length: number, kind: FlagRef["kind"]) => {
     const { line, column } = position(starts, offset);
-    refs.push({ key, file, line, column, endColumn: column + length, snippet: (lines[line - 1] ?? "").trim(), kind });
+    const component = enclosingComponent(lines, line - 1);
+    refs.push({ key, file, line, column, endColumn: column + length, snippet: (lines[line - 1] ?? "").trim(), kind, ...(component ? { component } : {}) });
   };
 
   for (const m of text.matchAll(callPattern(opts.functions))) {

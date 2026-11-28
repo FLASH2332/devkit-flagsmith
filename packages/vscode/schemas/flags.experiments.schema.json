@@ -34,6 +34,24 @@
               "type": "string"
             },
             "default": []
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "layer": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$"
           }
         },
         "required": [

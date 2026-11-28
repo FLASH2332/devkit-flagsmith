@@ -12,7 +12,7 @@ export interface CodegenInput {
   /** flag -> reason; emitted as @deprecated */
   deprecated: Map<string, string>;
   dependencies: Record<string, string[]>;
-  experiments: { name: string; flags: string[] }[];
+  experiments: { name: string; flags: string[]; layer?: string }[];
 }
 
 export function describeFlag(f: Flag): string[] {
@@ -44,6 +44,6 @@ export function buildCodegenInput(
     dependencies: dependencyMap({ rules: opts.deps.rules.filter((r) => known.has(r.child)) }),
     experiments: opts.experiments.experiments
       .filter((e) => e.status !== "done")
-      .map((e) => ({ name: e.name, flags: e.flags.filter((k) => known.has(k)) })),
+      .map((e) => ({ name: e.name, flags: e.flags.filter((k) => known.has(k)), ...(e.layer ? { layer: e.layer } : {}) })),
   };
 }

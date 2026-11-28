@@ -41292,7 +41292,16 @@ var ExperimentsFileSchema = external_exports.object({
       owner: external_exports.string().optional(),
       status: external_exports.enum(["draft", "running", "done"]).default("running"),
       /** Extra paths (globs) the experiment touches, on top of files referencing its flags. */
-      paths: external_exports.array(external_exports.string()).default([])
+      paths: external_exports.array(external_exports.string()).default([]),
+      /** Components the experiment changes (inferred from flag checks too). */
+      components: external_exports.array(external_exports.string()).default([]),
+      /** Routes the experiment changes, e.g. /checkout (inferred from app/ and pages/ files too). */
+      routes: external_exports.array(external_exports.string()).default([]),
+      /**
+       * Mutually exclusive layer. Experiments in the same layer never run on the same user:
+       * each identity is hashed into one experiment of the layer and gets the trait layer_<layer>=<experiment>.
+       */
+      layer: external_exports.string().regex(/^[A-Za-z0-9_-]+$/).optional()
     })
   ).default([])
 });
@@ -41403,6 +41412,14 @@ function toConstName(key) {
 // ../core/src/scanner/scan.ts
 var import_promises = require("fs/promises");
 var import_fast_glob = __toESM(require_out4(), 1);
+var COMPONENT_DECL = /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+([A-Z][A-Za-z0-9_]*)|class\s+([A-Z][A-Za-z0-9_]*)|(?:const|let)\s+([A-Z][A-Za-z0-9_]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:memo|forwardRef|async|\(|function|[a-z_]\w*\s*=>))/;
+function enclosingComponent(lines, lineIdx) {
+  for (let i = lineIdx; i >= 0 && i >= lineIdx - 300; i--) {
+    const m = COMPONENT_DECL.exec(lines[i]);
+    if (m) return m[1] ?? m[2] ?? m[3];
+  }
+  return void 0;
+}
 function lineStarts(text) {
   const starts = [0];
   for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) starts.push(i + 1);
@@ -41424,7 +41441,8 @@ function scanText(text, file, opts = {}) {
   const lines = text.split(/\r?\n/);
   const push = (key, offset, length, kind) => {
     const { line, column } = position(starts, offset);
-    refs.push({ key, file, line, column, endColumn: column + length, snippet: (lines[line - 1] ?? "").trim(), kind });
+    const component = enclosingComponent(lines, line - 1);
+    refs.push({ key, file, line, column, endColumn: column + length, snippet: (lines[line - 1] ?? "").trim(), kind, ...component ? { component } : {} });
   };
   for (const m of text.matchAll(callPattern(opts.functions))) {
     const key = m[3];
@@ -41681,31 +41699,166 @@ function checkDependencies(snapshot, deps) {
 
 // ../core/src/analysis/collisions.ts
 var import_fast_glob3 = __toESM(require_out4(), 1);
+function routeForFile(file) {
+  const m = /(?:^|\/)(app|pages)\/(.*)$/.exec(file);
+  if (!m) return void 0;
+  const [, kind, rest] = m;
+  let path = rest.replace(/\.(tsx?|jsx?|mdx?)$/, "");
+  if (kind === "app") {
+    if (!/(^|\/)(page|layout|route)$/.test(path)) return void 0;
+    path = path.replace(/(^|\/)(page|layout|route)$/, "");
+  } else {
+    path = path.replace(/(^|\/)index$/, "");
+    if (path.startsWith("_") || path.startsWith("api/")) return void 0;
+  }
+  path = path.split("/").filter((seg) => seg && !/^\(.*\)$/.test(seg)).join("/");
+  return `/${path}`;
+}
+var intersect = (a, b) => {
+  const set = new Set(b);
+  return a.filter((x) => set.has(x));
+};
 async function detectCollisions(root, exp, refs) {
   const running = exp.experiments.filter((e) => e.status === "running");
-  const footprint = {};
+  const surfaces = {};
+  const layers = {};
   for (const e of running) {
-    const files = new Set(refs.filter((r) => e.flags.includes(r.key)).map((r) => r.file));
+    const own = refs.filter((r) => e.flags.includes(r.key));
+    const files = new Set(own.map((r) => r.file));
     if (e.paths.length) for (const f of await (0, import_fast_glob3.default)(e.paths, { cwd: root })) files.add(f);
-    footprint[e.name] = [...files].sort();
+    const components = /* @__PURE__ */ new Set([...e.components, ...own.map((r) => r.component).filter((c) => !!c)]);
+    const routes = /* @__PURE__ */ new Set([...e.routes, ...[...files].map(routeForFile).filter((r) => !!r)]);
+    surfaces[e.name] = { files: [...files].sort(), components: [...components].sort(), routes: [...routes].sort() };
+    if (e.layer) layers[e.name] = e.layer;
   }
   const collisions = [];
   for (let i = 0; i < running.length; i++) {
     for (let j = i + 1; j < running.length; j++) {
-      const a = running[i].name;
-      const b = running[j].name;
-      const bFiles = new Set(footprint[b]);
-      const shared = (footprint[a] ?? []).filter((f) => bFiles.has(f));
-      if (shared.length) collisions.push({ a, b, files: shared });
+      const a = running[i];
+      const b = running[j];
+      const sa = surfaces[a.name];
+      const sb = surfaces[b.name];
+      const c = {
+        a: a.name,
+        b: b.name,
+        files: intersect(sa.files, sb.files),
+        components: intersect(sa.components, sb.components),
+        routes: intersect(sa.routes, sb.routes)
+      };
+      if (a.layer && a.layer === b.layer) c.layer = a.layer;
+      if (c.files.length || c.components.length || c.routes.length) collisions.push(c);
     }
   }
-  const findings = collisions.map((c) => ({
-    check: "collision",
-    severity: "error",
-    message: `Experiments "${c.a}" and "${c.b}" both touch ${c.files.join(", ")}. Results may be confounded.`,
-    refs: refs.filter((r) => c.files.includes(r.file) && running.some((e) => (e.name === c.a || e.name === c.b) && e.flags.includes(r.key)))
+  const describe = (c) => [
+    c.components.length ? `component ${c.components.join(", ")}` : "",
+    c.routes.length ? `route ${c.routes.join(", ")}` : "",
+    c.files.length ? c.files.join(", ") : ""
+  ].filter(Boolean).join("; ");
+  const findings = collisions.map((c) => {
+    const flags = running.filter((e) => e.name === c.a || e.name === c.b).flatMap((e) => e.flags);
+    const touched = refs.filter((r) => flags.includes(r.key) && (c.files.includes(r.file) || r.component && c.components.includes(r.component)));
+    return c.layer ? {
+      check: "collision",
+      severity: "info",
+      message: `Experiments "${c.a}" and "${c.b}" overlap (${describe(c)}) but share layer "${c.layer}", so no user sees both.`,
+      refs: touched
+    } : {
+      check: "collision",
+      severity: "error",
+      message: `Experiments "${c.a}" and "${c.b}" both touch ${describe(c)}. Results may be confounded. Put them in the same layer to make them mutually exclusive.`,
+      refs: touched
+    };
+  });
+  const footprint = Object.fromEntries(Object.entries(surfaces).map(([k, v]) => [k, v.files]));
+  return { experiments: running.map((e) => e.name), footprint, surfaces, layers, collisions, findings };
+}
+
+// ../core/src/analysis/combinations.ts
+var MAX_FLAGS = 6;
+function independent(flags, p) {
+  let dist = /* @__PURE__ */ new Map([["", 1]]);
+  for (const f of flags) {
+    const next = /* @__PURE__ */ new Map();
+    for (const [k, prob] of dist) {
+      const on = [k, f].filter(Boolean).join(",");
+      next.set(on, (next.get(on) ?? 0) + prob * p(f));
+      next.set(k, (next.get(k) ?? 0) + prob * (1 - p(f)));
+    }
+    dist = next;
+  }
+  return dist;
+}
+function product(a, b) {
+  const out = /* @__PURE__ */ new Map();
+  for (const [ka, pa] of a) {
+    for (const [kb, pb] of b) {
+      const k = [ka, kb].filter(Boolean).join(",");
+      out.set(k, (out.get(k) ?? 0) + pa * pb);
+    }
+  }
+  return out;
+}
+function previewCombinations(snapshot, file, group, environments) {
+  const experiments = file.experiments.filter((e) => group.includes(e.name));
+  const flags = [...new Set(experiments.flatMap((e) => e.flags))].slice(0, MAX_FLAGS);
+  const notes = [];
+  if (experiments.flatMap((e) => e.flags).length > MAX_FLAGS) notes.push(`Only the first ${MAX_FLAGS} flags are shown.`);
+  const units = /* @__PURE__ */ new Map();
+  for (const e of experiments) {
+    const id = e.layer ? `layer:${e.layer}` : `exp:${e.name}`;
+    units.set(id, [...units.get(id) ?? [], e]);
+  }
+  for (const [id, members] of units) {
+    if (id.startsWith("layer:") && members.length > 1) {
+      notes.push(`${members.map((m) => m.name).join(" and ")} share ${id.replace(":", " ")}: each user is in exactly one of them. Identity overrides bypass layers.`);
+    }
+  }
+  const percent = {};
+  for (const env of environments) {
+    let unknown = false;
+    const p = (flag) => {
+      const s = snapshot.flags.find((f) => f.name === flag)?.states[env];
+      if (!s) return 0;
+      if (s.rolloutPercent === null) {
+        unknown = true;
+        return s.enabled ? 1 : 0;
+      }
+      return s.rolloutPercent / 100;
+    };
+    let dist = /* @__PURE__ */ new Map([["", 1]]);
+    for (const members of units.values()) {
+      const unitFlags = (e) => e.flags.filter((f) => flags.includes(f));
+      let unitDist;
+      if (members.length === 1) {
+        unitDist = independent(unitFlags(members[0]), p);
+      } else {
+        unitDist = /* @__PURE__ */ new Map();
+        for (const m of members) {
+          for (const [k, prob] of independent(unitFlags(m), p)) unitDist.set(k, (unitDist.get(k) ?? 0) + prob / members.length);
+        }
+      }
+      dist = product(dist, unitDist);
+    }
+    percent[env] = new Map([...dist].map(([k, prob]) => [k, unknown ? null : Math.round(prob * 1e3) / 10]));
+    if (unknown) notes.push(`${env}: some rollouts are trait-targeted, so shares are unknown.`);
+  }
+  const keys = new Set(Object.values(percent).flatMap((m) => [...m].filter(([, v]) => v === null || v > 0).map(([k]) => k)));
+  const order = (k) => k ? k.split(",").length : 0;
+  const rows = [...keys].sort((a, b) => order(b) - order(a) || a.localeCompare(b)).map((k) => ({
+    on: k ? k.split(",").sort() : [],
+    percent: Object.fromEntries(environments.map((env) => [env, percent[env].get(k) ?? 0]))
   }));
-  return { experiments: running.map((e) => e.name), footprint, collisions, findings };
+  return { experiments: experiments.map((e) => e.name), flags, environments, rows, notes };
+}
+function collisionGroups(collisions) {
+  const groups = [];
+  for (const c of collisions) {
+    const hits = groups.filter((g) => g.includes(c.a) || g.includes(c.b));
+    const merged = [.../* @__PURE__ */ new Set([c.a, c.b, ...hits.flat()])];
+    for (const h of hits) groups.splice(groups.indexOf(h), 1);
+    groups.push(merged);
+  }
+  return groups;
 }
 
 // ../core/src/local/overrides.ts
@@ -41915,10 +42068,32 @@ function renderComment(report, opts) {
       const cells = experiments.map((b) => {
         if (a === b) return "\u2014";
         const hit = collisions.find((c) => c.a === a && c.b === b || c.a === b && c.b === a);
-        return hit ? `\u274C ${hit.files.map((f) => `\`${f}\``).join(", ")}` : "\u2705";
+        if (!hit) return "\u2705";
+        const where = [...hit.components.map((x) => `\`<${x}>\``), ...hit.routes.map((r) => `\`${r}\``), ...hit.files.map((f) => `\`${f}\``)];
+        return `${hit.layer ? `\u25D0 layer \`${hit.layer}\`` : "\u274C"} ${esc(where.join(", "))}`;
       });
-      lines.push(`| **${esc(a)}** | ${cells.join(" | ")} |`);
+      const layer = report.collisions.layers[a];
+      lines.push(`| **${esc(a)}**${layer ? ` <sub>layer ${esc(layer)}</sub>` : ""} | ${cells.join(" | ")} |`);
     }
+    lines.push("", "</details>", "");
+  }
+  for (const p of opts.combinations ?? []) {
+    const risky = p.rows.some((r) => r.on.length > 1 && p.environments.some((e) => (r.percent[e] ?? 0) > 0));
+    lines.push(
+      `<details${risky ? " open" : ""}><summary><b>Flag combinations users see</b>: ${p.experiments.map(esc).join(" \xD7 ")}</summary>`,
+      "",
+      `| Flags on | ${p.environments.map(esc).join(" | ")} |`,
+      `|---|${p.environments.map(() => "---:").join("|")}|`
+    );
+    for (const r of p.rows) {
+      const on = r.on.length ? r.on.map((f) => `\`${f}\``).join(" + ") : "_none_";
+      const cells = p.environments.map((e) => {
+        const v = r.percent[e];
+        return v === null || v === void 0 ? "?" : r.on.length > 1 && v > 0 ? `**${v}%** \u26A0\uFE0F` : `${v}%`;
+      });
+      lines.push(`| ${on} | ${cells.join(" | ")} |`);
+    }
+    for (const n of p.notes) lines.push("", `> ${n}`);
     lines.push("", "</details>", "");
   }
   if (!report.findings.length) lines.push("No flag issues found. \u{1F389}", "");
@@ -41976,7 +42151,9 @@ async function run() {
   const pr = github.context.payload.pull_request;
   const relDir = (0, import_node_path6.relative)(repoRoot, ws.root).replace(/\\/g, "/");
   const linkBase = pr ? `${github.context.serverUrl}/${github.context.repo.owner}/${github.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}` : void 0;
-  const body = renderComment(report, { passed, failOn, linkBase });
+  const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
+  const combinations = collisionGroups(report.collisions.collisions).map((g) => previewCombinations(snapshot, ws.experiments, g, envs));
+  const body = renderComment(report, { passed, failOn, linkBase, combinations });
   await core.summary.addRaw(body).write();
   core.setOutput("errors", report.counts.error);
   core.setOutput("warnings", report.counts.warning);

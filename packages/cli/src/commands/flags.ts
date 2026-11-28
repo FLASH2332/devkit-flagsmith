@@ -1,3 +1,4 @@
+import { createInterface } from "node:readline/promises";
 import type { Command } from "commander";
 import { createFlag, deleteFlag, setFlagEnabled } from "@flagsmith-devkit/core";
 import type { Context } from "../context.js";
@@ -37,13 +38,23 @@ export function registerFlags(program: Command, ctx: () => Context) {
     .requiredOption("-e, --env <name>", "environment name")
     .option("--on", "turn on")
     .option("--off", "turn off")
-    .action(async (key: string, opts: { env: string; on?: boolean; off?: boolean }) => {
+    .option("-y, --yes", "skip the confirmation for production environments")
+    .action(async (key: string, opts: { env: string; on?: boolean; off?: boolean; yes?: boolean }) => {
       const c = ctx();
       const snapshot = await c.snapshot(true);
       const flag = snapshot.flags.find((f) => f.name === key) ?? fail(`Unknown flag ${key}.`);
       const env = snapshot.environments.find((e) => e.name === opts.env) ?? fail(`Unknown environment ${opts.env}.`);
       const state = flag.states[env.name] ?? fail(`${key} has no state in ${env.name}.`);
       const enabled = opts.on ? true : opts.off ? false : !state.enabled;
+      // Change-request approvals are not enforced by the Admin API on open-source Flagsmith (docs/RESEARCH.md),
+      // so DevKit asks before touching production itself.
+      if (/^prod/i.test(env.name) && !opts.yes) {
+        if (!process.stdin.isTTY) fail(`Refusing to change ${env.name} without confirmation. Pass --yes.`);
+        const rl = createInterface({ input: process.stdin, output: process.stdout });
+        const answer = await rl.question(`Turn ${key} ${enabled ? "ON" : "OFF"} in ${env.name}? [y/N] `);
+        rl.close();
+        if (!/^y(es)?$/i.test(answer.trim())) fail("Cancelled.");
+      }
       await setFlagEnabled(c.client, env.apiKey, state.featureStateId, enabled);
       await c.snapshot(true);
       console.log(`${pc.green("✔")} ${pc.bold(key)} in ${env.name}: ${onOff(state.enabled)} → ${onOff(enabled)}`);

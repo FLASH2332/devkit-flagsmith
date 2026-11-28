@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { guardRunningExperiments } from "../src/index.js";
 import { ref } from "./fixtures.js";
 
-const exp = (name: string, flags: string[], status: "running" | "done" = "running") => ({ name, flags, status, paths: [] as string[], owner: "@alice" });
+const exp = (name: string, flags: string[], status: "running" | "done" = "running") => ({ name, flags, status, paths: [] as string[], components: [] as string[], routes: [] as string[], owner: "@alice" });
 
 describe("guardRunningExperiments", () => {
   const base = { experiments: [exp("a", ["x"]), exp("b", ["y"]), exp("c", ["z"])] };

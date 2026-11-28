@@ -1,7 +1,16 @@
 import { join, relative, resolve } from "node:path";
 import * as core from "@actions/core";
 import * as github from "@actions/github";
-import { createClient, getSnapshot, loadWorkspace, runChecks, scanWorkspace, type Severity } from "@flagsmith-devkit/core";
+import {
+  collisionGroups,
+  createClient,
+  getSnapshot,
+  loadWorkspace,
+  previewCombinations,
+  runChecks,
+  scanWorkspace,
+  type Severity,
+} from "@flagsmith-devkit/core";
 import { MARKER, renderComment } from "./comment.js";
 
 const RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
@@ -65,7 +74,9 @@ async function run(): Promise<void> {
   const linkBase = pr
     ? `${github.context.serverUrl}/${github.context.repo.owner}/${github.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}`
     : undefined;
-  const body = renderComment(report, { passed, failOn, linkBase });
+  const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
+  const combinations = collisionGroups(report.collisions.collisions).map((g) => previewCombinations(snapshot, ws.experiments, g, envs));
+  const body = renderComment(report, { passed, failOn, linkBase, combinations });
 
   await core.summary.addRaw(body).write();
   core.setOutput("errors", report.counts.error);

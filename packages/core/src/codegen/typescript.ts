@@ -32,6 +32,37 @@ export function generateTypeScript(input: CodegenInput): string {
   out.push("} as const satisfies Record<string, readonly FlagKey[]>;", "");
   out.push("export type ExperimentName = keyof typeof EXPERIMENTS;", "");
 
+  const layers = new Map<string, string[]>();
+  for (const e of experiments) if (e.layer) layers.set(e.layer, [...(layers.get(e.layer) ?? []), e.name]);
+  out.push("/** Mutually exclusive layers: each user is in exactly one experiment per layer. */");
+  out.push("export const LAYERS = {");
+  for (const [layer, names] of layers) out.push(`  ${JSON.stringify(layer)}: ${JSON.stringify(names)},`);
+  out.push("} as const satisfies Record<string, readonly ExperimentName[]>;", "");
+  out.push(
+    "/** FNV-1a: stable across runtimes, so a user always lands in the same experiment. */",
+    "function hash(input: string): number {",
+    "  let h = 0x811c9dc5;",
+    "  for (let i = 0; i < input.length; i++) {",
+    "    h ^= input.charCodeAt(i);",
+    "    h = Math.imul(h, 0x01000193) >>> 0;",
+    "  }",
+    "  return h;",
+    "}",
+    "",
+    "/**",
+    ' * Traits to send when identifying a user with Flagsmith, e.g. { layer_checkout: "checkout_button_test" }.',
+    " * Target each experiment's flags at the segment layer_<layer>__<experiment> (devkit experiments sync creates it).",
+    " */",
+    "export function layerTraits(identity: string): Record<string, string> {",
+    "  const traits: Record<string, string> = {};",
+    "  for (const [layer, names] of Object.entries(LAYERS) as [string, readonly string[]][]) {",
+    "    if (names.length) traits[`layer_${layer}`] = names[hash(`${layer}:${identity}`) % names.length]!;",
+    "  }",
+    "  return traits;",
+    "}",
+    "",
+  );
+
   out.push(
     "/** A flag counts as on only if every parent it depends on is also on. */",
     "export function isEnabledWithDeps(key: FlagKey, isEnabled: (key: FlagKey) => boolean, seen: Set<FlagKey> = new Set()): boolean {",

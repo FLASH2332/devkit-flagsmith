@@ -12,7 +12,8 @@ interface ApiTag {
 }
 
 export interface SyncAction {
-  kind: "create-flag" | "create-tag" | "tag-flag" | "untag-flag";
+  kind: "create-flag" | "create-tag" | "tag-flag" | "untag-flag" | "create-segment";
+  segment?: string;
   experiment?: string;
   flag?: string;
   tag?: string;
@@ -60,6 +61,31 @@ export async function syncExperiments(
       }
     }
     for (const key of e.flags) desired.set(key, new Set([...(desired.get(key) ?? []), label]));
+  }
+
+  // 3. Layers: one trait segment per layered experiment, layer_<layer> == <experiment>.
+  const layered = active.filter((e) => e.layer);
+  if (layered.length) {
+    const segments = new Set((await client.list<{ name: string }>(`/projects/${projectId}/segments/?page_size=100`)).map((s) => s.name));
+    for (const e of layered) {
+      const name = `layer_${e.layer}__${e.name}`;
+      if (segments.has(name)) continue;
+      actions.push({ kind: "create-segment", experiment: e.name, segment: name });
+      if (!opts.dryRun) {
+        await client.request("POST", `/projects/${projectId}/segments/`, {
+          name,
+          project: projectId,
+          description: `Users assigned to experiment ${e.name} in layer ${e.layer} (trait set by layerTraits()).`,
+          rules: [
+            {
+              type: "ALL",
+              rules: [{ type: "ANY", rules: [], conditions: [{ operator: "EQUAL", property: `layer_${e.layer}`, value: e.name }] }],
+              conditions: [],
+            },
+          ],
+        });
+      }
+    }
   }
 
   const tagById = new Map([...tags.values()].map((t) => [t.id, t.label]));

@@ -71,5 +71,17 @@ exports.run = async function run() {
   const expired = await until(() => vscode.languages.getDiagnostics(checkout).find((d) => d.message.includes("expired on")), "expiry diagnostic");
   results.push(`expiry: ${expired.message}`);
 
+  // 7. Overlap view with combination preview opens without errors.
+  await vscode.commands.executeCommand("flagsmithDevkit.showOverlap");
+  const tab = await until(
+    () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => t.label === "Experiment overlap"),
+    "overlap webview tab",
+    10000,
+  ).catch(() => {
+    const labels = vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => t.label));
+    throw new Error(`overlap tab missing; open tabs: ${labels.join(", ")}`);
+  });
+  results.push(`overlap view: opened "${tab.label}"`);
+
   console.log("\nE2E RESULTS\n" + results.map((r) => "  ✔ " + r).join("\n"));
 };
