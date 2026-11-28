@@ -83,3 +83,18 @@ describe("previewCombinations", () => {
     ]);
   });
 });
+
+import { enumerateCombos } from "../src/index.js";
+describe("enumerateCombos", () => {
+  it("lists every combination, all-on first", () => {
+    const c = enumerateCombos(["a", "b"]);
+    expect(c.map((x) => x.values)).toEqual([{ a: true, b: true }, { a: true, b: false }, { a: false, b: true }, { a: false, b: false }]);
+  });
+  it("marks dependency and layer violations impossible", () => {
+    const deps = enumerateCombos(["parent", "child"], { dependencies: { child: ["parent"] } });
+    expect(deps.find((x) => !x.values.parent && x.values.child)!.impossible).toContain("requires parent");
+    const layer = enumerateCombos(["a", "b"], { exclusive: [[["a"], ["b"]]] });
+    expect(layer[0]!.impossible).toContain("same layer");
+    expect(layer.filter((x) => x.impossible)).toHaveLength(1);
+  });
+});

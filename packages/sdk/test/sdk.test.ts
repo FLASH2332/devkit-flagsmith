@@ -37,3 +37,13 @@ describe("initFlags", () => {
     }
   });
 });
+
+import { mockFlags } from "../src/index.js";
+describe("mockFlags", () => {
+  it("serves fixed values without network", () => {
+    const flags = mockFlags({ a: true, b: false, color: "green" });
+    expect([flags.isFeatureEnabled("a"), flags.isFeatureEnabled("b"), flags.isFeatureEnabled("color"), flags.isFeatureEnabled("x")]).toEqual([true, false, true, false]);
+    expect(flags.getValue("color")).toBe("green");
+    expect(flags.getValue("a", "d")).toBe("d");
+  });
+});

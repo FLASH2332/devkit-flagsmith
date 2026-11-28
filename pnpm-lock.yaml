@@ -36,6 +36,9 @@ importers:
       '@types/react':
         specifier: ^18.3.12
         version: 18.3.32
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.7)
 
   packages/action:
     dependencies:

@@ -29,7 +29,16 @@ export { diffEnvironments, envDiffFindings, rolloutSuffix, type EnvDiffRow } fro
 export { checkDependencies, dependencyMap, type DepViolation } from "./analysis/deps.js";
 export { computeHealth, type FlagHealth, type HealthVerdict } from "./analysis/health.js";
 export { detectCollisions, routeForFile, type Collision, type CollisionReport, type Surface } from "./analysis/collisions.js";
-export { collisionGroups, previewCombinations, type ComboPreview, type ComboRow } from "./analysis/combinations.js";
+export {
+  collisionGroups,
+  enumerateCombos,
+  MAX_FLAGS,
+  previewCombinations,
+  type Combo,
+  type ComboConstraints,
+  type ComboPreview,
+  type ComboRow,
+} from "./analysis/combinations.js";
 
 export { buildCodegenInput, type CodegenInput } from "./codegen/shared.js";
 export { generateTypeScript } from "./codegen/typescript.js";
@@ -53,3 +62,21 @@ export { checkExpiry, type ExpiryOptions } from "./analysis/expiry.js";
 export { guardRunningExperiments, type GuardInput } from "./analysis/experiment-guard.js";
 export { EXPERIMENT_TAG_PREFIX, syncExperiments, type SyncAction } from "./experiments/sync.js";
 export { gitChangedFiles, gitFileAtBase, gitRoot } from "./git/git.js";
+export {
+  generateTestFile,
+  planFlagTests,
+  testTargets,
+  writeFlagTests,
+  type FlagTestPlan,
+  type TestFramework,
+  type TestgenResult,
+  type TestTarget,
+} from "./codegen/tests.js";
+export {
+  evaluateThreshold,
+  readMetric,
+  validateRule,
+  type ThresholdDecision,
+  type ThresholdRule,
+} from "./analysis/threshold.js";
+export { addExperiment, ExperimentError, normaliseExperiment, previewNewExperiment, type NewExperiment } from "./experiments/create.js";

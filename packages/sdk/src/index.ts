@@ -100,3 +100,19 @@ export async function initFlags(opts: InitOptions): Promise<DevkitFlags> {
     refresh,
   };
 }
+
+/**
+ * In-memory flags for tests: no network, no files. `true`/`false` set on/off; any other value
+ * means "on with this value". Used by tests from `devkit testgen`.
+ */
+export function mockFlags(values: Record<string, FlagValue>): DevkitFlags {
+  const state = { ...values };
+  return {
+    isFeatureEnabled: (key, fallback = false) => (key in state ? state[key] !== false && state[key] !== null : fallback),
+    getValue: <T extends FlagValue = FlagValue>(key: string, fallback?: T): T =>
+      (key in state && typeof state[key] !== "boolean" ? state[key] : (fallback ?? null)) as T,
+    source: (key) => (key in state ? "local" : "default"),
+    localOverrides: () => ({ ...state }),
+    refresh: async () => {},
+  };
+}
