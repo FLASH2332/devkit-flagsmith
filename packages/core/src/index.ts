@@ -29,7 +29,16 @@ export { diffEnvironments, envDiffFindings, rolloutSuffix, type EnvDiffRow } fro
 export { checkDependencies, dependencyMap, type DepViolation } from "./analysis/deps.js";
 export { computeHealth, type FlagHealth, type HealthVerdict } from "./analysis/health.js";
 export { detectCollisions, routeForFile, type Collision, type CollisionReport, type Surface } from "./analysis/collisions.js";
-export { collisionGroups, previewCombinations, type ComboPreview, type ComboRow } from "./analysis/combinations.js";
+export {
+  collisionGroups,
+  enumerateCombos,
+  MAX_FLAGS,
+  previewCombinations,
+  type Combo,
+  type ComboConstraints,
+  type ComboPreview,
+  type ComboRow,
+} from "./analysis/combinations.js";
 
 export { buildCodegenInput, type CodegenInput } from "./codegen/shared.js";
 export { generateTypeScript } from "./codegen/typescript.js";
