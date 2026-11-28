@@ -11,6 +11,7 @@ DevKit is one shared core with three surfaces:
 | **CLI** | [`packages/cli`](packages/cli) | `devkit health`, `stale`, `diff`, `refs`, `codegen`, `check`, `local`, `toggle`, `watch`… |
 | **VS Code** | [`packages/vscode`](packages/vscode) | Hover state per environment, CodeLens, squiggles with quick fixes, autocomplete, env switcher, local-override indicator, overlap matrix |
 | **GitHub Action** | [`packages/action`](packages/action) | Runs every check on each PR, adds inline annotations, posts a sticky comment, passes or fails |
+| **Flag Agent (MCP)** | [`packages/mcp`](packages/mcp) | Gives any AI agent (Copilot, Claude Code, Cursor, any model) tools across the whole flag lifecycle. The agent proposes changes and a human approves them. [More below](#-flag-agent) |
 
 They all use [`packages/core`](packages/core): one Flagsmith Admin API client, one scanner, one config.
 
@@ -114,6 +115,71 @@ Local overrides are ignored when `NODE_ENV=production`.
 
 ---
 
+## 🤖 Flag Agent
+
+An AI agent that covers the whole flag lifecycle, from a feature request to cleaning up the flag. **A human approves every change.** It doesn't come with its own model: it plugs into the agent you already use, with whatever model you pick.
+
+```
+you: "roll new_checkout out to the beta segment in staging"
+agent → propose_segment_override  →  Plan 20261128-143012-a1f3 is waiting for approval.
+VS Code: 🔔 "Agent proposed: new_checkout on for beta in staging"  [Review] [Approve] [Reject]
+you click Approve → DevKit applies it through the Flagsmith Admin API → the agent sees status "applied"
+```
+
+### How approval works
+
+- Agents only get **read tools** and **`propose_*` tools**. A propose tool saves a pending plan in `.flagsmith-devkit/plans/` with a preview: what changes, in which environments, who it affects, and which code uses the flag.
+- **The MCP server has no apply tool.** Only a person applies a plan, from VS Code (*Pending changes* view, Approve button) or the terminal (`devkit plan approve <id>`).
+- Plans that touch a `protectedEnvironments` entry (default `production`) ask for a second confirmation (`--yes-production` in the CLI).
+
+### Set it up
+
+| Where | How |
+|---|---|
+| **VS Code** (Copilot agent mode, any model) | Install the DevKit extension. It registers the MCP server automatically. |
+| **Claude Code / Cursor / other MCP clients** | Run `Flagsmith: Write MCP config` in VS Code, or add the server yourself: `{"mcpServers":{"flagsmith-devkit":{"command":"npx","args":["devkit-mcp","--cwd","."]}}}` |
+| **Terminal** | `devkit mcp` starts the server on stdio |
+
+### Features
+
+| # | Feature | Agent tool / prompt | Also in |
+|---|---|---|---|
+| 17 | Change flags in plain English ("turn on dark_mode for beta in staging") | `propose_toggle`, `propose_segment_override`, `propose_set_value`; prompt `flag_ops` | |
+| 5 | "Why does user_42 get this flag?" (identity override → segment → % bucket → default) | `explain_flag_for_identity` | |
+| 2 | Stale flag cleanup | `stale_report`, `propose_delete_flag`; prompt `cleanup_stale_flags` | weekly Action |
+| 8 | Feature request → flagged rollout | `list_feature_requests`; prompt `plan_feature_from_issue` | VS Code notification, Action, `devkit propose-feature` |
+| 1 | Risky change → wrap it in a flag | `risk_scan`; prompt `wrap_risky_changes` | PR comment, `/flag approve`, `devkit review` |
+| 9 | Flag hygiene (naming, description, owner, age) | `hygiene_report`; prompt `fix_hygiene` | PR comment |
+| 7 | Incident kill switch | `incident_suspects`, `propose_kill_switch`; prompt `incident_response` | |
+| 11 | Rollout impact (error rate with the flag on vs off) | `rollout_health` | `devkit watch` |
+| 22 | "What's live" release notes | `whats_live`; prompt `release_notes` | |
+| 15 / 3 | Experiment readout → roll out the winner | `experiment_readout`, `propose_experiment_rollout` | |
+| 14 / 16 | Experiment ideas, AI config variants | prompts `experiment_ideation`, `ai_config_variants` | |
+
+Experiment results come from `flags.experiments.results.json`, which holds simulated data for the demo. Rollout health reads any metrics URL. `node examples/demo-app/scripts/fake-metrics.mjs` serves fake metrics for the demo.
+
+### On GitHub: a model is optional, from any provider
+
+| Event | Without a model | With a model |
+|---|---|---|
+| PR opened | Rule-based risk and hygiene comment | The model confirms, drops or adds findings and suggests flag names |
+| `/flag approve <name>` (write access only) | Creates the flag (on in development only) | Also wraps the risky code and pushes a commit (same-repo branches only) |
+| Issue labelled `feature` | Nothing (the editor still offers to plan it) | Proposal comment; `/flag approve` creates the flag and opens a draft PR |
+| Weekly | Issue listing stale flags | Cleanup PR per stale flag |
+
+Where the model can run:
+
+| Option | Setup |
+|---|---|
+| Cloud provider | Repo secret `DEVKIT_LLM_API_KEY`, plus vars `DEVKIT_LLM_BASE_URL` / `DEVKIT_LLM_MODEL`. Any OpenAI-compatible API works (OpenAI, OpenRouter, Groq, Anthropic's compatible endpoint). |
+| GitHub Models (no extra key) | Action input `use-github-models: true` and `permissions: models: read` |
+| Ollama / private model | `runs-on: self-hosted` on a machine that can reach the model, with `DEVKIT_LLM_BASE_URL=http://localhost:11434/v1` |
+| No CI | `devkit review` and `devkit propose-feature` run the same logic locally and read the same variables from `.env` |
+
+See [`.github/workflows/devkit-agent.yml`](.github/workflows/devkit-agent.yml) for the full workflow.
+
+---
+
 ## Configuration
 
 | File | Purpose |
@@ -122,7 +188,9 @@ Local overrides are ignored when `NODE_ENV=production`.
 | `flags.deps.yaml` | `rules: [{ child, requires }]` |
 | `flags.experiments.yaml` | `experiments: [{ name, flags, owner, status, paths }]` |
 | `.flagsmith-local.json` | local overrides (gitignored) |
-| `.env` | `FLAGSMITH_API_URL`, `FLAGSMITH_ADMIN_KEY` (organisation API key) |
+| `.env` | `FLAGSMITH_API_URL`, `FLAGSMITH_ADMIN_KEY` (organisation API key); optional `DEVKIT_LLM_API_KEY`, `DEVKIT_LLM_BASE_URL`, `DEVKIT_LLM_MODEL`, `GITHUB_TOKEN` |
+| `.flagsmith-devkit.json` (agent) | `protectedEnvironments`, `conventions` (namePattern, requireDescription, requireOwner, maxAgeDays), `risk.sensitivePaths`, `github.repo` / `featureLabel`, `experimentResults.file` |
+| `.flagsmith-devkit/plans/` | pending and applied agent plans (gitignored) |
 
 See [`examples/demo-app`](examples/demo-app) for a working setup.
 
@@ -133,6 +201,8 @@ DevKit talks to the **Admin API** (`Authorization: Api-Key <org key>`):
 - `GET /environments/?project={id}` and `GET /environments/{key}/featurestates/` give per-environment state, values and segment overrides.
 - `POST /projects/{id}/features/` creates a flag, `PATCH /environments/{key}/featurestates/{id}/` toggles one, and `DELETE /projects/{id}/features/{id}/` deletes one.
 
+- The Flag Agent also uses `/features/feature-segments/` and `/features/featurestates/` (segment overrides), `/environments/{key}/identities/` and their traits and overrides (to explain who gets a flag), `GET /projects/{id}/segments/`, and `PATCH /projects/{id}/features/{id}/` (descriptions). Writes happen only when a person applies a plan.
+
 The SDK wrapper reads the public **Flags API** (`GET /flags/`, `X-Environment-Key`).
 
 ## Repository layout
@@ -141,7 +211,8 @@ The SDK wrapper reads the public **Flags API** (`GET /flags/`, `X-Environment-Ke
 packages/core     API client · config · scanner · cache · analysis · codegen · local overrides
 packages/cli      devkit binary (one file per command)
 packages/vscode   extension: providers/ (hover, codelens, diagnostics, quick fix, completion), ui/, commands/
-packages/action   GitHub Action (bundled dist/main.js is committed)
+packages/action   GitHub Action (bundled dist/main.js is committed): check, flag-command, feature-issue, stale-cleanup
+packages/mcp      Flag Agent MCP server (read tools, propose tools, prompts)
 packages/sdk      runtime flag reader with local overrides
 infra/flagsmith   docker-compose + seed script
 examples/demo-app sample app used in the demo
@@ -159,4 +230,4 @@ Changes are tracked in [CHANGELOG.md](CHANGELOG.md). Ideas borrowed from LaunchD
 
 ---
 
-Built for **WeMakeDevs Toggle Wars**, Track 3: Build on Open Source Flagsmith. Built with [Claude](https://claude.com/claude-code).
+Built for **WeMakeDevs Toggle Wars**: Track 3 (Build on Open Source Flagsmith) and Track 2 (AI Agents and Feature Flags). Built with [Claude](https://claude.com/claude-code).
