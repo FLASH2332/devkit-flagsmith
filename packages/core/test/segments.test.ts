@@ -18,21 +18,22 @@ function fakeClient() {
 
 describe("upsertSegmentOverride", () => {
   const base = { environmentId: 1, featureId: 1, segmentId: 2, enabled: true };
+  const sent = { enabled: true, feature: 1, environment: 1, feature_segment: 4 };
 
   it("sends values as the typed object the API expects", async () => {
     const { client, writes } = fakeClient();
     for (const value of ["beta", 3, false, 1.5]) await upsertSegmentOverride(client, { ...base, value });
     expect(writes).toEqual([
-      { enabled: true, feature_state_value: { type: "unicode", string_value: "beta" } },
-      { enabled: true, feature_state_value: { type: "int", integer_value: 3 } },
-      { enabled: true, feature_state_value: { type: "bool", boolean_value: false } },
-      { enabled: true, feature_state_value: { type: "unicode", string_value: "1.5" } },
+      { ...sent, feature_state_value: { type: "unicode", string_value: "beta" } },
+      { ...sent, feature_state_value: { type: "int", integer_value: 3 } },
+      { ...sent, feature_state_value: { type: "bool", boolean_value: false } },
+      { ...sent, feature_state_value: { type: "unicode", string_value: "1.5" } },
     ]);
   });
 
   it("leaves the value alone when none is given", async () => {
     const { client, writes } = fakeClient();
     await upsertSegmentOverride(client, base);
-    expect(writes).toEqual([{ enabled: true }]);
+    expect(writes).toEqual([sent]);
   });
 });

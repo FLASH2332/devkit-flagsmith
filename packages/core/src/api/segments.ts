@@ -41,16 +41,9 @@ export async function upsertSegmentOverride(client: FlagsmithClient, input: Segm
     `/features/featurestates/?environment=${environmentId}&feature=${featureId}&page_size=100`,
   );
   const state = states.find((s) => s.feature_segment === fs!.id);
-  const body: Record<string, unknown> = { enabled };
+  // The server's validation needs these on updates too, not just when creating.
+  const body: Record<string, unknown> = { enabled, feature: featureId, environment: environmentId, feature_segment: fs.id };
   if (value !== undefined) body.feature_state_value = typedValue(value);
-  if (state) {
-    await client.request("PATCH", `/features/featurestates/${state.id}/`, body);
-  } else {
-    await client.request("POST", `/features/featurestates/`, {
-      ...body,
-      feature: featureId,
-      environment: environmentId,
-      feature_segment: fs.id,
-    });
-  }
+  if (state) await client.request("PATCH", `/features/featurestates/${state.id}/`, body);
+  else await client.request("POST", `/features/featurestates/`, body);
 }
