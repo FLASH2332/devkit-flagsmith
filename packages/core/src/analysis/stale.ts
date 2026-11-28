@@ -1,5 +1,6 @@
 import type { FlagSnapshot } from "../api/types.js";
 import { groupByKey, type FlagRef } from "../scanner/scan.js";
+import { suggestKeys } from "./suggest.js";
 import { ageInDays, type Finding } from "./types.js";
 
 export interface StaleOptions {
@@ -21,11 +22,15 @@ export function findStale(snapshot: FlagSnapshot, refs: FlagRef[], opts: StaleOp
 
   for (const [key, keyRefs] of byKey) {
     if (known.has(key)) continue;
+    const [suggestion] = suggestKeys(key, known, 1);
     findings.push({
       check: "missing",
       severity: "error",
       flag: key,
-      message: `"${key}" is used in code but does not exist in Flagsmith (typo or deleted flag).`,
+      message: suggestion
+        ? `"${key}" does not exist in Flagsmith. Did you mean "${suggestion}"?`
+        : `"${key}" is used in code but does not exist in Flagsmith (typo or deleted flag).`,
+      suggestion,
       refs: keyRefs,
     });
   }

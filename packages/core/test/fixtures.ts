@@ -7,7 +7,7 @@ const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOStr
 function flag(id: number, name: string, age: number, on: Record<string, boolean>): Flag {
   const states: Flag["states"] = {};
   for (const [env, enabled] of Object.entries(on)) {
-    states[env] = { featureStateId: id * 10, enabled, value: null, updatedAt: daysAgo(1), segmentOverrides: 0 };
+    states[env] = { featureStateId: id * 10, enabled, value: null, updatedAt: daysAgo(1), segmentOverrides: 0, rolloutPercent: enabled ? 100 : 0, segments: [] };
   }
   return { id, name, description: "", createdDate: daysAgo(age), owners: [], archived: false, states };
 }

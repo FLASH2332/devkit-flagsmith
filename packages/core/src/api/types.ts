@@ -25,6 +25,34 @@ export interface ApiEnvironment {
   project: number;
 }
 
+export interface ApiSegment {
+  id: number;
+  name: string;
+  rules: ApiSegmentRule[];
+}
+
+export interface ApiSegmentRule {
+  type: "ALL" | "ANY" | "NONE";
+  rules?: ApiSegmentRule[];
+  conditions?: { operator: string; property: string | null; value: string | null }[];
+}
+
+export interface ApiFeatureSegment {
+  id: number;
+  segment: number;
+  priority: number;
+  segment_name?: string;
+}
+
+export interface ApiAuditLog {
+  created_date: string;
+  log: string;
+  related_object_type?: string | null;
+  author?: { email?: string } | null;
+  master_api_key?: { name?: string } | string | null;
+  environment?: { name?: string } | number | null;
+}
+
 export interface ApiFeatureState {
   id: number;
   feature: number;
@@ -49,6 +77,20 @@ export interface EnvFlagState {
   value: string | number | boolean | null;
   updatedAt: string | null;
   segmentOverrides: number;
+  /**
+   * Share of users who get the flag on, 0-100. Base state plus percentage-split segment
+   * overrides; null when trait-based segments make it impossible to say.
+   */
+  rolloutPercent: number | null;
+  /** Names of segment overrides in this environment, in priority order. */
+  segments: string[];
+}
+
+export interface FlagChange {
+  /** Email of the user or name of the API key, when the audit log exposes it. */
+  by: string | null;
+  at: string;
+  environment: string | null;
 }
 
 export interface Flag {
@@ -60,6 +102,11 @@ export interface Flag {
   archived: boolean;
   /** Keyed by environment name. */
   states: Record<string, EnvFlagState>;
+  /**
+   * Most recent change from the audit log. Self-hosted open-source Flagsmith runs on the free plan,
+   * which shows 0 days of audit log, so this is usually undefined there.
+   */
+  lastChange?: FlagChange;
 }
 
 export interface FlagSnapshot {

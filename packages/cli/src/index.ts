@@ -2,7 +2,9 @@ import { Command } from "commander";
 import { ConfigError, FlagsmithApiError } from "@flagsmith-devkit/core";
 import { registerCheck } from "./commands/check.js";
 import { registerCodegen } from "./commands/codegen.js";
+import { registerCollisions } from "./commands/collisions.js";
 import { registerDiff } from "./commands/diff.js";
+import { registerExperiments } from "./commands/experiments.js";
 import { registerFlags } from "./commands/flags.js";
 import { registerHealth } from "./commands/health.js";
 import { registerLocal } from "./commands/local.js";
@@ -31,6 +33,8 @@ registerHealth(program, ctx);
 registerLocal(program, ctx);
 registerFlags(program, ctx);
 registerCheck(program, ctx);
+registerCollisions(program, ctx);
+registerExperiments(program, ctx);
 registerWatch(program, ctx);
 
 program.parseAsync().catch((err: unknown) => {

@@ -133,7 +133,23 @@
           "description": "Show flag state above flag checks."
         }
       }
-    }
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": ".flagsmith-devkit.json",
+        "url": "./schemas/flagsmith-devkit.schema.json"
+      }
+    ],
+    "yamlValidation": [
+      {
+        "fileMatch": "flags.deps.yaml",
+        "url": "./schemas/flags.deps.schema.json"
+      },
+      {
+        "fileMatch": "flags.experiments.yaml",
+        "url": "./schemas/flags.experiments.schema.json"
+      }
+    ]
   },
   "scripts": {
     "build": "tsup",

@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../packages/vscode/schemas/flags.deps.schema.json
 # A child flag may only be on where every flag it requires is on.
 rules:
   - child: beta_dashboard_charts

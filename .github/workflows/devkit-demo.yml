@@ -16,17 +16,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the experiment guard diffs against the PR base
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Start self-hosted Flagsmith
-        run: pnpm flagsmith:up
-      - name: Seed demo flags
+      - name: Start and seed self-hosted Flagsmith
         run: |
-          pnpm seed
+          pnpm bootstrap
           echo "FLAGSMITH_ADMIN_KEY=$(grep '^FLAGSMITH_ADMIN_KEY=' .env | cut -d= -f2)" >> "$GITHUB_ENV"
       - name: Flagsmith DevKit check
         uses: ./packages/action

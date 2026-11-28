@@ -2,7 +2,16 @@ import type { FlagRef } from "../scanner/scan.js";
 
 export type Severity = "error" | "warning" | "info";
 
-export type CheckId = "missing" | "unused" | "stale" | "env-diff" | "dependency" | "collision" | "expired";
+export type CheckId =
+  | "missing"
+  | "unused"
+  | "stale"
+  | "env-diff"
+  | "dependency"
+  | "collision"
+  | "expired"
+  | "ownership"
+  | "experiment-edit";
 
 /** One problem reported by any check. The CLI, Action and VS Code all render these. */
 export interface Finding {
@@ -10,6 +19,8 @@ export interface Finding {
   severity: Severity;
   flag?: string;
   message: string;
+  /** For `missing`: the closest existing key ("did you mean"). */
+  suggestion?: string;
   /** Code locations the finding points at (used for editor squiggles and PR annotations). */
   refs?: FlagRef[];
 }

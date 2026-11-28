@@ -15,6 +15,9 @@ inputs:
   flagsmith-admin-key:
     description: Organisation API key (store it as a secret)
     required: true
+  base-ref:
+    description: Git ref to compare against for the running-experiment guard. Defaults to the PR base commit (checkout needs fetch-depth 0).
+    required: false
   fail-on:
     description: Fail the check on findings at or above this severity (error | warning | info)
     default: error

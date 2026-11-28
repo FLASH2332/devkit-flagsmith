@@ -1,7 +1,16 @@
 import { join, relative, resolve } from "node:path";
 import * as core from "@actions/core";
 import * as github from "@actions/github";
-import { createClient, getSnapshot, loadWorkspace, runChecks, scanWorkspace, type Severity } from "@flagsmith-devkit/core";
+import {
+  collisionGroups,
+  createClient,
+  getSnapshot,
+  loadWorkspace,
+  previewCombinations,
+  runChecks,
+  scanWorkspace,
+  type Severity,
+} from "@flagsmith-devkit/core";
 import { MARKER, renderComment } from "./comment.js";
 
 const RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
@@ -36,7 +45,16 @@ async function run(): Promise<void> {
   const ws = loadWorkspace(workdir);
   const snapshot = await getSnapshot(ws, createClient(ws), { refresh: true });
   const refs = await scanWorkspace(ws.root, ws.config, snapshot.flags.map((f) => f.name));
-  const report = await runChecks(ws, snapshot, refs);
+  // Guard running experiments against edits: compare with the PR base (needs fetch-depth: 0).
+  const baseRef = core.getInput("base-ref") || github.context.payload.pull_request?.base?.sha || undefined;
+  let report;
+  try {
+    report = await runChecks(ws, snapshot, refs, { baseRef });
+  } catch (err) {
+    const reason = (err as Error).message.split(/\r?\n/)[0];
+    core.warning(`Experiment guard skipped (${reason}). Use actions/checkout with fetch-depth: 0.`);
+    report = await runChecks(ws, snapshot, refs);
+  }
 
   // Inline annotations on the changed files.
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
@@ -56,7 +74,9 @@ async function run(): Promise<void> {
   const linkBase = pr
     ? `${github.context.serverUrl}/${github.context.repo.owner}/${github.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}`
     : undefined;
-  const body = renderComment(report, { passed, failOn, linkBase });
+  const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
+  const combinations = collisionGroups(report.collisions.collisions).map((g) => previewCombinations(snapshot, ws.experiments, g, envs));
+  const body = renderComment(report, { passed, failOn, linkBase, combinations });
 
   await core.summary.addRaw(body).write();
   core.setOutput("errors", report.counts.error);

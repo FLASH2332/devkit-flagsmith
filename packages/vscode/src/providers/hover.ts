@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { dashboardFlagUrl, suggestKeys } from "@flagsmith-devkit/core";
-import { ago, type FlagStore } from "../state.js";
+import { ago, daysUntil, type FlagStore } from "../state.js";
 
 export const cmdLink = (command: string, args: unknown[]) =>
   `command:${command}?${encodeURIComponent(JSON.stringify(args))}`;
@@ -26,22 +26,33 @@ export function registerHover(store: FlagStore): vscode.Disposable {
 
       md.appendMarkdown(`**$(flag) ${flag.name}**`);
       if (flag.description) md.appendMarkdown(`: ${flag.description}`);
-      md.appendMarkdown("\n\n| Environment | State | Value | Segments | Changed |\n|---|---|---|---|---|\n");
+      md.appendMarkdown("\n\n| Environment | State | Rollout | Value | Segment overrides | Changed |\n|---|---|---|---|---|---|\n");
       for (const env of store.envNames) {
         const s = flag.states[env];
         const current = env === store.env ? " ◀" : "";
         if (!s) {
-          md.appendMarkdown(`| ${env}${current} | — | | | |\n`);
+          md.appendMarkdown(`| ${env}${current} | — | | | | |\n`);
           continue;
         }
         const state = s.enabled ? "$(pass-filled) on" : "$(circle-slash) off";
+        const rollout = s.rolloutPercent === null ? "targeted" : `${s.rolloutPercent}%`;
         const value = s.value === null || s.value === "" ? "" : `\`${String(s.value)}\``;
-        md.appendMarkdown(`| ${env}${current} | ${state} | ${value} | ${s.segmentOverrides || ""} | ${ago(s.updatedAt)} |\n`);
+        md.appendMarkdown(`| ${env}${current} | ${state} | ${rollout} | ${value} | ${s.segments.join(", ")} | ${ago(s.updatedAt)} |\n`);
       }
 
       const local = store.local[flag.name];
       if (local !== undefined) {
         md.appendMarkdown(`\n$(beaker) **Local override:** \`${JSON.stringify(local)}\` (from .flagsmith-local.json)\n`);
+      }
+      const meta = store.meta.get(flag.name);
+      if (meta?.owners.length || meta?.expires) {
+        const parts: string[] = [];
+        if (meta.owners.length) parts.push(`$(person) owner ${meta.owners.join(", ")}`);
+        if (meta.expires) {
+          const days = daysUntil(meta.expires);
+          parts.push(`$(watch) expires ${meta.expires}${days < 0 ? " **(expired)**" : days <= 7 ? ` (in ${days}d)` : ""}`);
+        }
+        md.appendMarkdown(`\n${parts.join(" · ")}\n`);
       }
       const health = store.health.get(flag.name);
       if (health) {
@@ -49,6 +60,7 @@ export function registerHover(store: FlagStore): vscode.Disposable {
           `\n${health.ageDays}d old · ${health.refCount} ref${health.refCount === 1 ? "" : "s"} in ${health.fileCount} file${health.fileCount === 1 ? "" : "s"} · **${health.verdict}**`,
         );
         if (flag.owners.length) md.appendMarkdown(` · owners: ${flag.owners.join(", ")}`);
+        if (flag.lastChange) md.appendMarkdown(` · last changed ${ago(flag.lastChange.at)}${flag.lastChange.by ? ` by ${flag.lastChange.by}` : ""}`);
         md.appendMarkdown("\n");
       }
 

@@ -44,6 +44,8 @@ export function registerWatch(program: Command, ctx: () => Context) {
           if (breached) {
             await setFlagEnabled(c.client, env.apiKey, state.featureStateId, false);
             console.log(pc.red(`✖ threshold breached: ${opts.flag} disabled in ${env.name}`));
+            await c.snapshot(true);
+            process.exitCode = 2; // lets scripts and CI tell "tripped" apart from success
             return;
           }
         } catch (err) {

@@ -52,7 +52,7 @@ exports.run = async function run() {
   // 4. CodeLens.
   const lenses = await vscode.commands.executeCommand("vscode.executeCodeLensProvider", app, 50);
   const lensTitles = lenses.map((l) => l.command && l.command.title).filter(Boolean);
-  assert.ok(lensTitles.some((t) => t.includes("dark_mode")), "codelens");
+  assert.ok(lensTitles.some((t) => t.includes("dark_mode") && t.includes("rollout 100%")), "codelens with rollout");
   results.push(`codelens: ${lensTitles.join(" | ")}`);
 
   // 5. Completion inside a flag call.
@@ -64,6 +64,24 @@ exports.run = async function run() {
   assert.ok(completions.items.some((i) => (i.label.label ?? i.label) === "dark_mode"), "completion");
   results.push(`completion: ${completions.items.filter((i) => typeof i.label === "string" && i.detail).length} flag keys offered`);
   await vscode.commands.executeCommand("workbench.action.files.revert");
+
+  // 6. Expiry annotations (feature 11).
+  const checkout = vscode.Uri.file(path.join(root, "src", "CheckoutPage.tsx"));
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(checkout));
+  const expired = await until(() => vscode.languages.getDiagnostics(checkout).find((d) => d.message.includes("expired on")), "expiry diagnostic");
+  results.push(`expiry: ${expired.message}`);
+
+  // 7. Overlap view with combination preview opens without errors.
+  await vscode.commands.executeCommand("flagsmithDevkit.showOverlap");
+  const tab = await until(
+    () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => t.label === "Experiment overlap"),
+    "overlap webview tab",
+    10000,
+  ).catch(() => {
+    const labels = vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => t.label));
+    throw new Error(`overlap tab missing; open tabs: ${labels.join(", ")}`);
+  });
+  results.push(`overlap view: opened "${tab.label}"`);
 
   console.log("\nE2E RESULTS\n" + results.map((r) => "  ✔ " + r).join("\n"));
 };

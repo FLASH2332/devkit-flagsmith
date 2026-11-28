@@ -1,4 +1,4 @@
-import type { CheckReport, Finding, Severity } from "@flagsmith-devkit/core";
+import type { CheckReport, ComboPreview, Finding, Severity } from "@flagsmith-devkit/core";
 
 export const MARKER = "<!-- flagsmith-devkit-report -->";
 
@@ -10,7 +10,9 @@ const TITLE: Record<string, string> = {
   unused: "Unused flags",
   stale: "Stale flags",
   "env-diff": "Environment drift",
-  expired: "Expired flags",
+  expired: "Expired or expiring flags",
+  ownership: "Flags without an owner",
+  "experiment-edit": "Running experiments changed by this PR",
 };
 
 const esc = (s: string) => s.replace(/\|/g, "\\|");
@@ -23,7 +25,10 @@ function location(f: Finding, linkBase?: string): string {
 }
 
 /** Markdown body for the sticky PR comment. `linkBase` = blob URL of the PR head + working directory. */
-export function renderComment(report: CheckReport, opts: { passed: boolean; failOn: Severity; linkBase?: string }): string {
+export function renderComment(
+  report: CheckReport,
+  opts: { passed: boolean; failOn: Severity; linkBase?: string; combinations?: ComboPreview[] },
+): string {
   const { error, warning, info } = report.counts;
   const lines: string[] = [MARKER, "## 🚩 Flagsmith DevKit report", ""];
   lines.push(
@@ -54,10 +59,33 @@ export function renderComment(report: CheckReport, opts: { passed: boolean; fail
       const cells = experiments.map((b) => {
         if (a === b) return "—";
         const hit = collisions.find((c) => (c.a === a && c.b === b) || (c.a === b && c.b === a));
-        return hit ? `❌ ${hit.files.map((f) => `\`${f}\``).join(", ")}` : "✅";
+        if (!hit) return "✅";
+        const where = [...hit.components.map((x) => `\`<${x}>\``), ...hit.routes.map((r) => `\`${r}\``), ...hit.files.map((f) => `\`${f}\``)];
+        return `${hit.layer ? `◐ layer \`${hit.layer}\`` : "❌"} ${esc(where.join(", "))}`;
       });
-      lines.push(`| **${esc(a)}** | ${cells.join(" | ")} |`);
+      const layer = report.collisions.layers[a];
+      lines.push(`| **${esc(a)}**${layer ? ` <sub>layer ${esc(layer)}</sub>` : ""} | ${cells.join(" | ")} |`);
     }
+    lines.push("", "</details>", "");
+  }
+
+  for (const p of opts.combinations ?? []) {
+    const risky = p.rows.some((r) => r.on.length > 1 && p.environments.some((e) => (r.percent[e] ?? 0) > 0));
+    lines.push(
+      `<details${risky ? " open" : ""}><summary><b>Flag combinations users see</b>: ${p.experiments.map(esc).join(" × ")}</summary>`,
+      "",
+      `| Flags on | ${p.environments.map(esc).join(" | ")} |`,
+      `|---|${p.environments.map(() => "---:").join("|")}|`,
+    );
+    for (const r of p.rows) {
+      const on = r.on.length ? r.on.map((f) => `\`${f}\``).join(" + ") : "_none_";
+      const cells = p.environments.map((e) => {
+        const v = r.percent[e];
+        return v === null || v === undefined ? "?" : r.on.length > 1 && v > 0 ? `**${v}%** ⚠️` : `${v}%`;
+      });
+      lines.push(`| ${on} | ${cells.join(" | ")} |`);
+    }
+    for (const n of p.notes) lines.push("", `> ${n}`);
     lines.push("", "</details>", "");
   }
 

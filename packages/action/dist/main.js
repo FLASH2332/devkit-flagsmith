@@ -28537,7 +28537,7 @@ var require_resolve_flow_scalar = __commonJS({
       switch (type) {
         case "scalar":
           _type = Scalar.Scalar.PLAIN;
-          value = plainValue(source, _onError);
+          value = plainValue2(source, _onError);
           break;
         case "single-quoted-scalar":
           _type = Scalar.Scalar.QUOTE_SINGLE;
@@ -28566,7 +28566,7 @@ var require_resolve_flow_scalar = __commonJS({
         range: [offset, valueEnd, re.offset]
       };
     }
-    function plainValue(source, onError) {
+    function plainValue2(source, onError) {
       let badChar = "";
       switch (source[0]) {
         /* istanbul ignore next should not happen */
@@ -34695,15 +34695,15 @@ var require_pattern = __commonJS({
     exports2.removeDuplicateSlashes = removeDuplicateSlashes;
     function partitionAbsoluteAndRelative(patterns) {
       const absolute = [];
-      const relative2 = [];
+      const relative3 = [];
       for (const pattern of patterns) {
         if (isAbsolute(pattern)) {
           absolute.push(pattern);
         } else {
-          relative2.push(pattern);
+          relative3.push(pattern);
         }
       }
-      return [absolute, relative2];
+      return [absolute, relative3];
     }
     exports2.partitionAbsoluteAndRelative = partitionAbsoluteAndRelative;
     function isAbsolute(pattern) {
@@ -37016,7 +37016,7 @@ var require_out4 = __commonJS({
 });
 
 // src/main.ts
-var import_node_path5 = require("path");
+var import_node_path6 = require("path");
 var core = __toESM(require_core());
 var github = __toESM(require_github());
 
@@ -37079,8 +37079,68 @@ async function listEnvironments(client, projectId) {
   const envs = await client.list(`/environments/?project=${projectId}`);
   return envs.map((e) => ({ id: e.id, name: e.name, apiKey: e.api_key }));
 }
-async function listFeatureStates(client, envKey) {
-  return client.list(`/environments/${envKey}/featurestates/?page_size=100`);
+async function listFeatureStates(client, envId) {
+  const states = await client.list(`/features/featurestates/?environment=${envId}&page_size=100`);
+  return states.map((s) => ({
+    ...s,
+    identity: s.identity ?? null,
+    feature_segment: s.feature_segment ?? null,
+    feature_state_value: plainValue(s.feature_state_value)
+  }));
+}
+function plainValue(v) {
+  if (v === null || typeof v !== "object") return v ?? null;
+  const o = v;
+  return o.string_value ?? o.integer_value ?? o.boolean_value ?? null;
+}
+
+// ../core/src/api/audit.ts
+var FEATURE_LOG = /feature:\s*([A-Za-z0-9_.\-]+)/i;
+async function fetchLastChanges(client, projectId) {
+  const changes = /* @__PURE__ */ new Map();
+  let logs;
+  try {
+    const page = await client.request("GET", `/projects/${projectId}/audit/?page_size=200`);
+    logs = Array.isArray(page) ? page : page.results;
+  } catch {
+    return changes;
+  }
+  for (const log of logs) {
+    const key = FEATURE_LOG.exec(log.log)?.[1];
+    if (!key || changes.has(key)) continue;
+    const by = log.author?.email ?? (typeof log.master_api_key === "string" ? log.master_api_key : log.master_api_key?.name) ?? null;
+    const environment = typeof log.environment === "object" && log.environment ? log.environment.name ?? null : null;
+    changes.set(key, { by, at: log.created_date, environment });
+  }
+  return changes;
+}
+
+// ../core/src/api/rollout.ts
+function segmentPercent(segment) {
+  if (!segment) return null;
+  let percent = null;
+  let other = false;
+  const walk = (rule) => {
+    for (const c of rule.conditions ?? []) {
+      if (c.operator === "PERCENTAGE_SPLIT" && c.value !== null && !Number.isNaN(Number(c.value))) {
+        percent = percent === null ? Number(c.value) : Math.min(percent, Number(c.value));
+      } else {
+        other = true;
+      }
+    }
+    for (const r of rule.rules ?? []) walk(r);
+  };
+  segment.rules.forEach(walk);
+  return other ? null : percent;
+}
+function computeRollout(baseEnabled, overrides) {
+  let widest = 0;
+  for (const o of overrides) {
+    if (o.enabled === baseEnabled) continue;
+    if (o.percent === null) return null;
+    widest = Math.max(widest, o.percent);
+  }
+  return baseEnabled ? 100 - widest : widest;
 }
 
 // ../core/src/api/flags.ts
@@ -37090,31 +37150,50 @@ async function listFeatures(client, projectId) {
 async function fetchSnapshot(client, projectId, envFilter) {
   const [allEnvs, features] = await Promise.all([listEnvironments(client, projectId), listFeatures(client, projectId)]);
   const environments = envFilter?.length ? allEnvs.filter((e) => envFilter.includes(e.name)) : allEnvs;
-  const statesByEnv = await Promise.all(environments.map((e) => listFeatureStates(client, e.apiKey)));
-  const flags = features.map((f) => {
-    const states = {};
-    environments.forEach((env, i) => {
-      const forFeature = (statesByEnv[i] ?? []).filter((s) => s.feature === f.id && s.identity === null);
-      const base = forFeature.find((s) => s.feature_segment === null);
-      if (!base) return;
-      states[env.name] = {
-        featureStateId: base.id,
-        enabled: base.enabled,
-        value: base.feature_state_value,
-        updatedAt: base.updated_at ?? null,
-        segmentOverrides: forFeature.length - 1
+  const [statesByEnv, changes] = await Promise.all([
+    Promise.all(environments.map((e) => listFeatureStates(client, e.id))),
+    fetchLastChanges(client, projectId)
+  ]);
+  const hasOverrides = statesByEnv.some((list) => list.some((s) => s.feature_segment !== null && s.identity === null));
+  const segments = hasOverrides ? new Map((await client.list(`/projects/${projectId}/segments/?page_size=100`)).map((s) => [s.id, s])) : /* @__PURE__ */ new Map();
+  const flags = await Promise.all(
+    features.map(async (f) => {
+      const states = {};
+      await Promise.all(
+        environments.map(async (env, i) => {
+          const forFeature = (statesByEnv[i] ?? []).filter((s) => s.feature === f.id && s.identity === null);
+          const base = forFeature.find((s) => s.feature_segment === null);
+          if (!base) return;
+          const overrides = forFeature.filter((s) => s.feature_segment !== null);
+          const featureSegments = overrides.length ? await client.list(`/features/feature-segments/?environment=${env.id}&feature=${f.id}`) : [];
+          const bySegmentId = new Map(featureSegments.map((fs) => [fs.id, fs]));
+          const ordered = overrides.map((s) => ({ state: s, fs: bySegmentId.get(s.feature_segment) })).sort((a, b) => (a.fs?.priority ?? 0) - (b.fs?.priority ?? 0));
+          states[env.name] = {
+            featureStateId: base.id,
+            enabled: base.enabled,
+            value: base.feature_state_value,
+            updatedAt: [base, ...overrides].map((s) => s.updated_at ?? "").sort().at(-1) || null,
+            segmentOverrides: overrides.length,
+            rolloutPercent: computeRollout(
+              base.enabled,
+              ordered.map(({ state, fs }) => ({ enabled: state.enabled, percent: segmentPercent(fs && segments.get(fs.segment)) }))
+            ),
+            segments: ordered.map(({ fs }) => fs?.segment_name ?? segments.get(fs?.segment ?? -1)?.name ?? "segment")
+          };
+        })
+      );
+      return {
+        id: f.id,
+        name: f.name,
+        description: f.description ?? "",
+        createdDate: f.created_date,
+        owners: f.owners.map((o) => o.email),
+        archived: f.is_archived,
+        states,
+        lastChange: changes.get(f.name)
       };
-    });
-    return {
-      id: f.id,
-      name: f.name,
-      description: f.description ?? "",
-      createdDate: f.created_date,
-      owners: f.owners.map((o) => o.email),
-      archived: f.is_archived,
-      states
-    };
-  });
+    })
+  );
   return { fetchedAt: (/* @__PURE__ */ new Date()).toISOString(), projectId, environments, flags };
 }
 
@@ -41174,6 +41253,7 @@ var DEFAULT_FUNCTIONS = [
   "get_feature_value"
 ];
 var DevkitConfigSchema = external_exports.object({
+  $schema: external_exports.string().optional(),
   apiUrl: external_exports.string().url().default("http://localhost:8000/api/v1"),
   dashboardUrl: external_exports.string().url().optional(),
   projectId: external_exports.number().int().positive(),
@@ -41190,6 +41270,8 @@ var DevkitConfigSchema = external_exports.object({
     constName: external_exports.string().default("FLAGS")
   }).default({}),
   stale: external_exports.object({ maxAgeDays: external_exports.number().int().positive().default(90) }).default({}),
+  expiry: external_exports.object({ warnDays: external_exports.number().int().nonnegative().default(7) }).default({}),
+  ownership: external_exports.object({ required: external_exports.boolean().default(false) }).default({}),
   cache: external_exports.object({ ttlSeconds: external_exports.number().int().nonnegative().default(30) }).default({}),
   watch: external_exports.object({ intervalSeconds: external_exports.number().int().positive().default(15) }).default({})
 });
@@ -41210,7 +41292,16 @@ var ExperimentsFileSchema = external_exports.object({
       owner: external_exports.string().optional(),
       status: external_exports.enum(["draft", "running", "done"]).default("running"),
       /** Extra paths (globs) the experiment touches, on top of files referencing its flags. */
-      paths: external_exports.array(external_exports.string()).default([])
+      paths: external_exports.array(external_exports.string()).default([]),
+      /** Components the experiment changes (inferred from flag checks too). */
+      components: external_exports.array(external_exports.string()).default([]),
+      /** Routes the experiment changes, e.g. /checkout (inferred from app/ and pages/ files too). */
+      routes: external_exports.array(external_exports.string()).default([]),
+      /**
+       * Mutually exclusive layer. Experiments in the same layer never run on the same user:
+       * each identity is hashed into one experiment of the layer and gets the trait layer_<layer>=<experiment>.
+       */
+      layer: external_exports.string().regex(/^[A-Za-z0-9_-]+$/).optional()
     })
   ).default([])
 });
@@ -41270,6 +41361,15 @@ function loadDotEnv(start) {
     if (process.env[key] === void 0) process.env[key] = value;
   }
 }
+function parseExperiments(text) {
+  let data;
+  try {
+    data = (0, import_yaml.parse)(text) ?? {};
+  } catch (err) {
+    throw new ConfigError(`Cannot parse ${EXPERIMENTS_FILE}: ${err.message}`);
+  }
+  return parseWith(ExperimentsFileSchema, data, EXPERIMENTS_FILE);
+}
 function loadWorkspace(cwd = process.cwd()) {
   const configPath = findUp(CONFIG_FILE, cwd);
   if (!configPath) {
@@ -41312,6 +41412,14 @@ function toConstName(key) {
 // ../core/src/scanner/scan.ts
 var import_promises = require("fs/promises");
 var import_fast_glob = __toESM(require_out4(), 1);
+var COMPONENT_DECL = /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+([A-Z][A-Za-z0-9_]*)|class\s+([A-Z][A-Za-z0-9_]*)|(?:const|let)\s+([A-Z][A-Za-z0-9_]*)\s*(?::[^=]+)?=\s*(?:React\.)?(?:memo|forwardRef|async|\(|function|[a-z_]\w*\s*=>))/;
+function enclosingComponent(lines, lineIdx) {
+  for (let i = lineIdx; i >= 0 && i >= lineIdx - 300; i--) {
+    const m = COMPONENT_DECL.exec(lines[i]);
+    if (m) return m[1] ?? m[2] ?? m[3];
+  }
+  return void 0;
+}
 function lineStarts(text) {
   const starts = [0];
   for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) starts.push(i + 1);
@@ -41333,7 +41441,8 @@ function scanText(text, file, opts = {}) {
   const lines = text.split(/\r?\n/);
   const push = (key, offset, length, kind) => {
     const { line, column } = position(starts, offset);
-    refs.push({ key, file, line, column, endColumn: column + length, snippet: (lines[line - 1] ?? "").trim(), kind });
+    const component = enclosingComponent(lines, line - 1);
+    refs.push({ key, file, line, column, endColumn: column + length, snippet: (lines[line - 1] ?? "").trim(), kind, ...component ? { component } : {} });
   };
   for (const m of text.matchAll(callPattern(opts.functions))) {
     const key = m[3];
@@ -41374,6 +41483,68 @@ function groupByKey(refs) {
   return map;
 }
 
+// ../core/src/scanner/annotations.ts
+var import_promises2 = require("fs/promises");
+var import_fast_glob2 = __toESM(require_out4(), 1);
+var OWNER = new RegExp(`@flag-owner\\s+(?:(${FLAG_KEY})\\s+)?(@?[\\w.\\-@]+)`, "g");
+var EXPIRES = new RegExp(`@expires\\s+(?:(${FLAG_KEY})\\s+)?(\\d{4}-\\d{2}-\\d{2})`, "g");
+var COMMENT = /(\/\/|#|\/\*|\*|<!--)/;
+function parseAnnotations(text, file, refs) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  const nextKey = (lineNo) => refs.find((r) => r.line >= lineNo && r.line <= lineNo + 3)?.key;
+  lines.forEach((text2, i) => {
+    const commentAt = text2.search(COMMENT);
+    if (commentAt < 0 || !text2.includes("@")) return;
+    const comment = text2.slice(commentAt);
+    const lineNo = i + 1;
+    const byKey = /* @__PURE__ */ new Map();
+    const get = (key) => {
+      const k = key ?? nextKey(lineNo);
+      if (!k) return void 0;
+      let a = byKey.get(k);
+      if (!a) byKey.set(k, a = { key: k, file, line: lineNo });
+      return a;
+    };
+    for (const m of comment.matchAll(OWNER)) {
+      const [key, owner] = m[2] && m[1] && !m[1].startsWith("@") ? [m[1], m[2]] : [void 0, m[2] ?? m[1]];
+      const a = get(key);
+      if (a && owner) a.owner = owner;
+    }
+    for (const m of comment.matchAll(EXPIRES)) {
+      const a = get(m[1]);
+      if (a) a.expires = m[2];
+    }
+    out.push(...byKey.values());
+  });
+  return out;
+}
+function mergeAnnotations(annotations) {
+  const map = /* @__PURE__ */ new Map();
+  for (const a of annotations) {
+    const meta = map.get(a.key) ?? { owners: [] };
+    if (a.owner && !meta.owners.includes(a.owner)) meta.owners.push(a.owner);
+    if (a.expires && (!meta.expires || a.expires < meta.expires)) {
+      meta.expires = a.expires;
+      meta.at = { file: a.file, line: a.line };
+    }
+    map.set(a.key, meta);
+  }
+  return map;
+}
+async function scanAnnotations(root, config, refs) {
+  const files = await (0, import_fast_glob2.default)(config.scan.include, { cwd: root, ignore: config.scan.exclude });
+  const refsByFile = /* @__PURE__ */ new Map();
+  for (const r of refs) refsByFile.set(r.file, [...refsByFile.get(r.file) ?? [], r]);
+  const results = await Promise.all(
+    files.map(async (file) => {
+      const text = await (0, import_promises2.readFile)(`${root}/${file}`, "utf8");
+      return text.includes("@flag-owner") || text.includes("@expires") ? parseAnnotations(text, file, refsByFile.get(file) ?? []) : [];
+    })
+  );
+  return results.flat();
+}
+
 // ../core/src/cache/cache.ts
 var import_node_fs2 = require("fs");
 var import_node_path2 = require("path");
@@ -41408,6 +41579,25 @@ function ageInDays(isoDate, now = /* @__PURE__ */ new Date()) {
   return Math.max(0, Math.floor((now.getTime() - Date.parse(isoDate)) / DAY_MS));
 }
 
+// ../core/src/analysis/suggest.ts
+function editDistance(a, b) {
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = tmp;
+    }
+  }
+  return prev[b.length];
+}
+function suggestKeys(key, known, max = 3) {
+  const limit = Math.max(2, Math.floor(key.length / 3));
+  return [...known].map((k) => ({ k, d: editDistance(key.toLowerCase(), k.toLowerCase()) })).filter(({ d }) => d <= limit).sort((a, b) => a.d - b.d || a.k.localeCompare(b.k)).slice(0, max).map(({ k }) => k);
+}
+
 // ../core/src/analysis/stale.ts
 function findStale(snapshot, refs, opts) {
   const findings = [];
@@ -41415,11 +41605,13 @@ function findStale(snapshot, refs, opts) {
   const known = new Set(snapshot.flags.map((f) => f.name));
   for (const [key, keyRefs] of byKey) {
     if (known.has(key)) continue;
+    const [suggestion] = suggestKeys(key, known, 1);
     findings.push({
       check: "missing",
       severity: "error",
       flag: key,
-      message: `"${key}" is used in code but does not exist in Flagsmith (typo or deleted flag).`,
+      message: suggestion ? `"${key}" does not exist in Flagsmith. Did you mean "${suggestion}"?` : `"${key}" is used in code but does not exist in Flagsmith (typo or deleted flag).`,
+      suggestion,
       refs: keyRefs
     });
   }
@@ -41506,60 +41698,327 @@ function checkDependencies(snapshot, deps) {
 }
 
 // ../core/src/analysis/collisions.ts
-var import_fast_glob2 = __toESM(require_out4(), 1);
+var import_fast_glob3 = __toESM(require_out4(), 1);
+function routeForFile(file) {
+  const m = /(?:^|\/)(app|pages)\/(.*)$/.exec(file);
+  if (!m) return void 0;
+  const [, kind, rest] = m;
+  let path = rest.replace(/\.(tsx?|jsx?|mdx?)$/, "");
+  if (kind === "app") {
+    if (!/(^|\/)(page|layout|route)$/.test(path)) return void 0;
+    path = path.replace(/(^|\/)(page|layout|route)$/, "");
+  } else {
+    path = path.replace(/(^|\/)index$/, "");
+    if (path.startsWith("_") || path.startsWith("api/")) return void 0;
+  }
+  path = path.split("/").filter((seg) => seg && !/^\(.*\)$/.test(seg)).join("/");
+  return `/${path}`;
+}
+var intersect = (a, b) => {
+  const set = new Set(b);
+  return a.filter((x) => set.has(x));
+};
 async function detectCollisions(root, exp, refs) {
   const running = exp.experiments.filter((e) => e.status === "running");
-  const footprint = {};
+  const surfaces = {};
+  const layers = {};
   for (const e of running) {
-    const files = new Set(refs.filter((r) => e.flags.includes(r.key)).map((r) => r.file));
-    if (e.paths.length) for (const f of await (0, import_fast_glob2.default)(e.paths, { cwd: root })) files.add(f);
-    footprint[e.name] = [...files].sort();
+    const own = refs.filter((r) => e.flags.includes(r.key));
+    const files = new Set(own.map((r) => r.file));
+    if (e.paths.length) for (const f of await (0, import_fast_glob3.default)(e.paths, { cwd: root })) files.add(f);
+    const components = /* @__PURE__ */ new Set([...e.components, ...own.map((r) => r.component).filter((c) => !!c)]);
+    const routes = /* @__PURE__ */ new Set([...e.routes, ...[...files].map(routeForFile).filter((r) => !!r)]);
+    surfaces[e.name] = { files: [...files].sort(), components: [...components].sort(), routes: [...routes].sort() };
+    if (e.layer) layers[e.name] = e.layer;
   }
   const collisions = [];
   for (let i = 0; i < running.length; i++) {
     for (let j = i + 1; j < running.length; j++) {
-      const a = running[i].name;
-      const b = running[j].name;
-      const bFiles = new Set(footprint[b]);
-      const shared = (footprint[a] ?? []).filter((f) => bFiles.has(f));
-      if (shared.length) collisions.push({ a, b, files: shared });
+      const a = running[i];
+      const b = running[j];
+      const sa = surfaces[a.name];
+      const sb = surfaces[b.name];
+      const c = {
+        a: a.name,
+        b: b.name,
+        files: intersect(sa.files, sb.files),
+        components: intersect(sa.components, sb.components),
+        routes: intersect(sa.routes, sb.routes)
+      };
+      if (a.layer && a.layer === b.layer) c.layer = a.layer;
+      if (c.files.length || c.components.length || c.routes.length) collisions.push(c);
     }
   }
-  const findings = collisions.map((c) => ({
-    check: "collision",
-    severity: "error",
-    message: `Experiments "${c.a}" and "${c.b}" both touch ${c.files.join(", ")}. Results may be confounded.`,
-    refs: refs.filter((r) => c.files.includes(r.file) && running.some((e) => (e.name === c.a || e.name === c.b) && e.flags.includes(r.key)))
+  const describe = (c) => [
+    c.components.length ? `component ${c.components.join(", ")}` : "",
+    c.routes.length ? `route ${c.routes.join(", ")}` : "",
+    c.files.length ? c.files.join(", ") : ""
+  ].filter(Boolean).join("; ");
+  const findings = collisions.map((c) => {
+    const flags = running.filter((e) => e.name === c.a || e.name === c.b).flatMap((e) => e.flags);
+    const touched = refs.filter((r) => flags.includes(r.key) && (c.files.includes(r.file) || r.component && c.components.includes(r.component)));
+    return c.layer ? {
+      check: "collision",
+      severity: "info",
+      message: `Experiments "${c.a}" and "${c.b}" overlap (${describe(c)}) but share layer "${c.layer}", so no user sees both.`,
+      refs: touched
+    } : {
+      check: "collision",
+      severity: "error",
+      message: `Experiments "${c.a}" and "${c.b}" both touch ${describe(c)}. Results may be confounded. Put them in the same layer to make them mutually exclusive.`,
+      refs: touched
+    };
+  });
+  const footprint = Object.fromEntries(Object.entries(surfaces).map(([k, v]) => [k, v.files]));
+  return { experiments: running.map((e) => e.name), footprint, surfaces, layers, collisions, findings };
+}
+
+// ../core/src/analysis/combinations.ts
+var MAX_FLAGS = 6;
+function independent(flags, p) {
+  let dist = /* @__PURE__ */ new Map([["", 1]]);
+  for (const f of flags) {
+    const next = /* @__PURE__ */ new Map();
+    for (const [k, prob] of dist) {
+      const on = [k, f].filter(Boolean).join(",");
+      next.set(on, (next.get(on) ?? 0) + prob * p(f));
+      next.set(k, (next.get(k) ?? 0) + prob * (1 - p(f)));
+    }
+    dist = next;
+  }
+  return dist;
+}
+function product(a, b) {
+  const out = /* @__PURE__ */ new Map();
+  for (const [ka, pa] of a) {
+    for (const [kb, pb] of b) {
+      const k = [ka, kb].filter(Boolean).join(",");
+      out.set(k, (out.get(k) ?? 0) + pa * pb);
+    }
+  }
+  return out;
+}
+function previewCombinations(snapshot, file, group, environments) {
+  const experiments = file.experiments.filter((e) => group.includes(e.name));
+  const flags = [...new Set(experiments.flatMap((e) => e.flags))].slice(0, MAX_FLAGS);
+  const notes = [];
+  if (experiments.flatMap((e) => e.flags).length > MAX_FLAGS) notes.push(`Only the first ${MAX_FLAGS} flags are shown.`);
+  const units = /* @__PURE__ */ new Map();
+  for (const e of experiments) {
+    const id = e.layer ? `layer:${e.layer}` : `exp:${e.name}`;
+    units.set(id, [...units.get(id) ?? [], e]);
+  }
+  for (const [id, members] of units) {
+    if (id.startsWith("layer:") && members.length > 1) {
+      notes.push(`${members.map((m) => m.name).join(" and ")} share ${id.replace(":", " ")}: each user is in exactly one of them. Identity overrides bypass layers.`);
+    }
+  }
+  const percent = {};
+  for (const env of environments) {
+    let unknown = false;
+    const p = (flag) => {
+      const s = snapshot.flags.find((f) => f.name === flag)?.states[env];
+      if (!s) return 0;
+      if (s.rolloutPercent === null) {
+        unknown = true;
+        return s.enabled ? 1 : 0;
+      }
+      return s.rolloutPercent / 100;
+    };
+    let dist = /* @__PURE__ */ new Map([["", 1]]);
+    for (const members of units.values()) {
+      const unitFlags = (e) => e.flags.filter((f) => flags.includes(f));
+      let unitDist;
+      if (members.length === 1) {
+        unitDist = independent(unitFlags(members[0]), p);
+      } else {
+        unitDist = /* @__PURE__ */ new Map();
+        for (const m of members) {
+          for (const [k, prob] of independent(unitFlags(m), p)) unitDist.set(k, (unitDist.get(k) ?? 0) + prob / members.length);
+        }
+      }
+      dist = product(dist, unitDist);
+    }
+    percent[env] = new Map([...dist].map(([k, prob]) => [k, unknown ? null : Math.round(prob * 1e3) / 10]));
+    if (unknown) notes.push(`${env}: some rollouts are trait-targeted, so shares are unknown.`);
+  }
+  const keys = new Set(Object.values(percent).flatMap((m) => [...m].filter(([, v]) => v === null || v > 0).map(([k]) => k)));
+  const order = (k) => k ? k.split(",").length : 0;
+  const rows = [...keys].sort((a, b) => order(b) - order(a) || a.localeCompare(b)).map((k) => ({
+    on: k ? k.split(",").sort() : [],
+    percent: Object.fromEntries(environments.map((env) => [env, percent[env].get(k) ?? 0]))
   }));
-  return { experiments: running.map((e) => e.name), footprint, collisions, findings };
+  return { experiments: experiments.map((e) => e.name), flags, environments, rows, notes };
+}
+function collisionGroups(collisions) {
+  const groups = [];
+  for (const c of collisions) {
+    const hits = groups.filter((g) => g.includes(c.a) || g.includes(c.b));
+    const merged = [.../* @__PURE__ */ new Set([c.a, c.b, ...hits.flat()])];
+    for (const h of hits) groups.splice(groups.indexOf(h), 1);
+    groups.push(merged);
+  }
+  return groups;
 }
 
 // ../core/src/local/overrides.ts
 var import_node_fs3 = require("fs");
 var import_node_path3 = require("path");
 
+// ../core/src/analysis/expiry.ts
+function checkExpiry(snapshot, refs, annotations, opts) {
+  const findings = [];
+  const meta = mergeAnnotations(annotations);
+  const byKey = groupByKey(refs);
+  const today = (/* @__PURE__ */ new Date((opts.now ?? /* @__PURE__ */ new Date()).toISOString().slice(0, 10) + "T00:00:00Z")).getTime();
+  for (const [key, m] of meta) {
+    if (!m.expires) continue;
+    const days = Math.round((Date.parse(`${m.expires}T00:00:00Z`) - today) / DAY_MS);
+    const owner = m.owners.length ? ` (owner ${m.owners.join(", ")})` : "";
+    const keyRefs = byKey.get(key) ?? [];
+    if (days < 0) {
+      findings.push({
+        check: "expired",
+        severity: "error",
+        flag: key,
+        message: `"${key}" expired on ${m.expires}${owner}. Remove the flag or extend @expires.`,
+        refs: keyRefs.length ? keyRefs : void 0
+      });
+    } else if (days <= opts.warnDays) {
+      findings.push({
+        check: "expired",
+        severity: "warning",
+        flag: key,
+        message: `"${key}" expires ${days === 0 ? "today" : `in ${days} day${days === 1 ? "" : "s"}`} (${m.expires})${owner}.`,
+        refs: keyRefs.length ? keyRefs : void 0
+      });
+    }
+  }
+  if (opts.requireOwner) {
+    const flagOwners = new Map(snapshot.flags.map((f) => [f.name, f.owners]));
+    for (const [key, keyRefs] of byKey) {
+      if (!flagOwners.has(key)) continue;
+      if ((meta.get(key)?.owners.length ?? 0) > 0 || (flagOwners.get(key)?.length ?? 0) > 0) continue;
+      findings.push({
+        check: "ownership",
+        severity: "warning",
+        flag: key,
+        message: `"${key}" has no owner. Add "// @flag-owner ${key} @someone" or set an owner in Flagsmith.`,
+        refs: keyRefs
+      });
+    }
+  }
+  return findings;
+}
+
+// ../core/src/analysis/experiment-guard.ts
+var same = (a, b) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
+function guardRunningExperiments(input) {
+  const findings = [];
+  if (!input.base) return findings;
+  const headByName = new Map(input.head.experiments.map((e) => [e.name, e]));
+  const changed = new Set(input.changedFiles);
+  for (const before of input.base.experiments.filter((e) => e.status === "running")) {
+    const after = headByName.get(before.name);
+    if (!after) {
+      findings.push({
+        check: "experiment-edit",
+        severity: "warning",
+        message: `Running experiment "${before.name}" was removed from flags.experiments.yaml. Mark it "status: done" instead so its history stays visible.`
+      });
+      continue;
+    }
+    if (after.status !== "running") continue;
+    if (!same(before.flags, after.flags)) {
+      const added = after.flags.filter((f) => !before.flags.includes(f));
+      const removed = before.flags.filter((f) => !after.flags.includes(f));
+      const diff = [added.length ? `added ${added.join(", ")}` : "", removed.length ? `removed ${removed.join(", ")}` : ""].filter(Boolean).join("; ");
+      findings.push({
+        check: "experiment-edit",
+        severity: "error",
+        message: `Experiment "${before.name}" is running but its flag bundle changed (${diff}). That invalidates its results: end it (status: done) and start a new one.`
+      });
+    }
+    const touched = (input.footprint[before.name] ?? []).filter((f) => changed.has(f));
+    if (touched.length) {
+      findings.push({
+        check: "experiment-edit",
+        severity: "warning",
+        message: `This PR changes ${touched.join(", ")}, used by running experiment "${before.name}"${before.owner ? ` (owner ${before.owner})` : ""}. Code changes mid-experiment can skew its results.`,
+        refs: input.refs.filter((r) => touched.includes(r.file) && before.flags.includes(r.key))
+      });
+    }
+  }
+  return findings;
+}
+
+// ../core/src/git/git.ts
+var import_node_child_process = require("child_process");
+var import_node_path4 = require("path");
+function git(cwd, args) {
+  return (0, import_node_child_process.execFileSync)("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+function gitRoot(dir) {
+  return git(dir, ["rev-parse", "--show-toplevel"]).trim();
+}
+function gitChangedFiles(dir, base) {
+  const root = gitRoot(dir);
+  const mergeBase = git(dir, ["merge-base", base, "HEAD"]).trim();
+  const out = git(dir, ["diff", "--name-only", mergeBase]);
+  return out.split(/\r?\n/).filter(Boolean).map((f) => (0, import_node_path4.relative)(dir, `${root}/${f}`).replace(/\\/g, "/")).filter((f) => !f.startsWith(".."));
+}
+function gitFileAtBase(dir, base, file) {
+  const root = gitRoot(dir);
+  const mergeBase = git(dir, ["merge-base", base, "HEAD"]).trim();
+  const path = (0, import_node_path4.relative)(root, `${dir}/${file}`).replace(/\\/g, "/");
+  try {
+    return git(dir, ["show", `${mergeBase}:${path}`]);
+  } catch {
+    return void 0;
+  }
+}
+
 // ../core/src/checks.ts
-async function runChecks(ws, snapshot, refs) {
+async function runChecks(ws, snapshot, refs, opts = {}) {
   const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
   const from = envs.at(-2);
   const to = envs.at(-1);
-  const collisions = await detectCollisions(ws.root, ws.experiments, refs);
+  const [collisions, annotations] = await Promise.all([
+    detectCollisions(ws.root, ws.experiments, refs),
+    scanAnnotations(ws.root, ws.config, refs)
+  ]);
   const findings = [
     ...findStale(snapshot, refs, { maxAgeDays: ws.config.stale.maxAgeDays }),
     ...checkDependencies(snapshot, ws.deps).findings,
     ...collisions.findings,
+    ...checkExpiry(snapshot, refs, annotations, {
+      warnDays: ws.config.expiry.warnDays,
+      requireOwner: ws.config.ownership.required
+    }),
     ...from && to ? envDiffFindings(snapshot, from, to) : []
   ];
+  if (opts.baseRef) {
+    const baseText = gitFileAtBase(ws.root, opts.baseRef, EXPERIMENTS_FILE);
+    findings.push(
+      ...guardRunningExperiments({
+        base: baseText === void 0 ? void 0 : parseExperiments(baseText),
+        head: ws.experiments,
+        changedFiles: gitChangedFiles(ws.root, opts.baseRef),
+        footprint: collisions.footprint,
+        refs
+      })
+    );
+  }
   const order = { error: 0, warning: 1, info: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
   const counts = { error: 0, warning: 0, info: 0 };
   for (const f of findings) counts[f.severity]++;
-  return { findings, collisions, counts };
+  return { findings, collisions, counts, baseRef: opts.baseRef };
 }
 
 // ../core/src/codegen/write.ts
 var import_node_fs4 = require("fs");
-var import_node_path4 = require("path");
+var import_node_path5 = require("path");
 
 // src/comment.ts
 var MARKER = "<!-- flagsmith-devkit-report -->";
@@ -41571,7 +42030,9 @@ var TITLE = {
   unused: "Unused flags",
   stale: "Stale flags",
   "env-diff": "Environment drift",
-  expired: "Expired flags"
+  expired: "Expired or expiring flags",
+  ownership: "Flags without an owner",
+  "experiment-edit": "Running experiments changed by this PR"
 };
 var esc = (s) => s.replace(/\|/g, "\\|");
 function location(f, linkBase) {
@@ -41607,10 +42068,32 @@ function renderComment(report, opts) {
       const cells = experiments.map((b) => {
         if (a === b) return "\u2014";
         const hit = collisions.find((c) => c.a === a && c.b === b || c.a === b && c.b === a);
-        return hit ? `\u274C ${hit.files.map((f) => `\`${f}\``).join(", ")}` : "\u2705";
+        if (!hit) return "\u2705";
+        const where = [...hit.components.map((x) => `\`<${x}>\``), ...hit.routes.map((r) => `\`${r}\``), ...hit.files.map((f) => `\`${f}\``)];
+        return `${hit.layer ? `\u25D0 layer \`${hit.layer}\`` : "\u274C"} ${esc(where.join(", "))}`;
       });
-      lines.push(`| **${esc(a)}** | ${cells.join(" | ")} |`);
+      const layer = report.collisions.layers[a];
+      lines.push(`| **${esc(a)}**${layer ? ` <sub>layer ${esc(layer)}</sub>` : ""} | ${cells.join(" | ")} |`);
     }
+    lines.push("", "</details>", "");
+  }
+  for (const p of opts.combinations ?? []) {
+    const risky = p.rows.some((r) => r.on.length > 1 && p.environments.some((e) => (r.percent[e] ?? 0) > 0));
+    lines.push(
+      `<details${risky ? " open" : ""}><summary><b>Flag combinations users see</b>: ${p.experiments.map(esc).join(" \xD7 ")}</summary>`,
+      "",
+      `| Flags on | ${p.environments.map(esc).join(" | ")} |`,
+      `|---|${p.environments.map(() => "---:").join("|")}|`
+    );
+    for (const r of p.rows) {
+      const on = r.on.length ? r.on.map((f) => `\`${f}\``).join(" + ") : "_none_";
+      const cells = p.environments.map((e) => {
+        const v = r.percent[e];
+        return v === null || v === void 0 ? "?" : r.on.length > 1 && v > 0 ? `**${v}%** \u26A0\uFE0F` : `${v}%`;
+      });
+      lines.push(`| ${on} | ${cells.join(" | ")} |`);
+    }
+    for (const n of p.notes) lines.push("", `> ${n}`);
     lines.push("", "</details>", "");
   }
   if (!report.findings.length) lines.push("No flag issues found. \u{1F389}", "");
@@ -41634,7 +42117,7 @@ async function upsertComment(token, body) {
   else await octokit.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
 }
 async function run() {
-  const workdir = (0, import_node_path5.resolve)(core.getInput("working-directory") || ".");
+  const workdir = (0, import_node_path6.resolve)(core.getInput("working-directory") || ".");
   const failOn = core.getInput("fail-on") || "error";
   if (!(failOn in RANK)) throw new Error(`fail-on must be error, warning or info (got ${failOn})`);
   const apiUrl = core.getInput("flagsmith-api-url");
@@ -41647,20 +42130,30 @@ async function run() {
   const ws = loadWorkspace(workdir);
   const snapshot = await getSnapshot(ws, createClient(ws), { refresh: true });
   const refs = await scanWorkspace(ws.root, ws.config, snapshot.flags.map((f) => f.name));
-  const report = await runChecks(ws, snapshot, refs);
+  const baseRef = core.getInput("base-ref") || github.context.payload.pull_request?.base?.sha || void 0;
+  let report;
+  try {
+    report = await runChecks(ws, snapshot, refs, { baseRef });
+  } catch (err) {
+    const reason = err.message.split(/\r?\n/)[0];
+    core.warning(`Experiment guard skipped (${reason}). Use actions/checkout with fetch-depth: 0.`);
+    report = await runChecks(ws, snapshot, refs);
+  }
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
   for (const f of report.findings) {
     const r = f.refs?.[0];
-    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path5.relative)(repoRoot, (0, import_node_path5.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
+    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path6.relative)(repoRoot, (0, import_node_path6.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
     if (f.severity === "error") core.error(f.message, props);
     else if (f.severity === "warning") core.warning(f.message, props);
     else core.notice(f.message, props);
   }
   const passed = !report.findings.some((f) => RANK[f.severity] <= RANK[failOn]);
   const pr = github.context.payload.pull_request;
-  const relDir = (0, import_node_path5.relative)(repoRoot, ws.root).replace(/\\/g, "/");
+  const relDir = (0, import_node_path6.relative)(repoRoot, ws.root).replace(/\\/g, "/");
   const linkBase = pr ? `${github.context.serverUrl}/${github.context.repo.owner}/${github.context.repo.repo}/blob/${pr.head.sha}${relDir ? `/${relDir}` : ""}` : void 0;
-  const body = renderComment(report, { passed, failOn, linkBase });
+  const envs = ws.config.environments ?? snapshot.environments.map((e) => e.name);
+  const combinations = collisionGroups(report.collisions.collisions).map((g) => previewCombinations(snapshot, ws.experiments, g, envs));
+  const body = renderComment(report, { passed, failOn, linkBase, combinations });
   await core.summary.addRaw(body).write();
   core.setOutput("errors", report.counts.error);
   core.setOutput("warnings", report.counts.warning);

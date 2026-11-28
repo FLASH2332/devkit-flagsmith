@@ -1,4 +1,4 @@
-import type { FlagSnapshot } from "../api/types.js";
+import type { EnvFlagState, FlagSnapshot } from "../api/types.js";
 import type { Finding } from "./types.js";
 
 export interface EnvDiffRow {
@@ -7,10 +7,18 @@ export interface EnvDiffRow {
   values: Record<string, string>;
 }
 
-function describe(state: { enabled: boolean; value: unknown } | undefined): string {
+function describe(state: EnvFlagState | undefined): string {
   if (!state) return "—";
   const v = state.value === null || state.value === "" ? "" : ` (${String(state.value)})`;
-  return `${state.enabled ? "on" : "off"}${v}`;
+  return `${state.enabled ? "on" : "off"}${v}${rolloutSuffix(state)}`;
+}
+
+/** " · 25%" for partial percentage rollouts, " · targeted" for trait-based segment overrides. */
+export function rolloutSuffix(state: Pick<EnvFlagState, "segmentOverrides" | "rolloutPercent" | "enabled">): string {
+  if (!state.segmentOverrides) return "";
+  if (state.rolloutPercent === null) return " · targeted";
+  if (state.rolloutPercent === (state.enabled ? 100 : 0)) return "";
+  return ` · ${state.rolloutPercent}%`;
 }
 
 /** Feature 6. Flags whose state or value differs between the given environments (default: all). */

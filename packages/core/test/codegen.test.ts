@@ -10,7 +10,7 @@ const input = buildCodegenInput(SNAPSHOT, [ref("new_checkout"), ref("dark_mode")
   constName: "FLAGS",
   maxAgeDays: 90,
   deps: { rules: [{ child: "child", requires: ["parent"] }] },
-  experiments: { experiments: [{ name: "exp", flags: ["new_checkout", "dark_mode"], status: "running", paths: [] }] },
+  experiments: { experiments: [{ name: "exp", flags: ["new_checkout", "dark_mode"], status: "running", paths: [], components: [], routes: [] }] },
 });
 
 describe("generateTypeScript", () => {
@@ -46,5 +46,31 @@ describe("local overrides", () => {
     expect(readLocalOverrides(dir)).toEqual({ dark_mode: true, price: 9.5 });
     unsetLocalOverride(dir, "price");
     expect(readLocalOverrides(dir)).toEqual({ dark_mode: true });
+  });
+});
+
+describe("layerTraits (generated)", () => {
+  it("assigns each identity to exactly one experiment per layer, deterministically", () => {
+    const layered = buildCodegenInput(SNAPSHOT, [], {
+      constName: "FLAGS",
+      maxAgeDays: 90,
+      deps: { rules: [] },
+      experiments: {
+        experiments: [
+          { name: "ea", flags: ["parent"], status: "running", paths: [], components: [], routes: [], layer: "L" },
+          { name: "eb", flags: ["child"], status: "running", paths: [], components: [], routes: [], layer: "L" },
+        ],
+      },
+    });
+    const js = ts.transpileModule(generateTypeScript(layered), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const mod: { exports: Record<string, any> } = { exports: {} };
+    new Function("module", "exports", js)(mod, mod.exports);
+    const { layerTraits } = mod.exports;
+    const counts = { ea: 0, eb: 0 } as Record<string, number>;
+    for (let i = 0; i < 1000; i++) counts[layerTraits(`user-${i}`).layer_L] = (counts[layerTraits(`user-${i}`).layer_L] ?? 0) + 1;
+    expect(counts.ea! + counts.eb!).toBe(1000);
+    expect(counts.ea).toBeGreaterThan(400);
+    expect(counts.eb).toBeGreaterThan(400);
+    expect(layerTraits("alice")).toEqual(layerTraits("alice"));
   });
 });

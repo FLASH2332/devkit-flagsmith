@@ -1,0 +1,146 @@
+{
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "apiUrl": {
+      "type": "string",
+      "format": "uri",
+      "default": "http://localhost:8000/api/v1"
+    },
+    "dashboardUrl": {
+      "type": "string",
+      "format": "uri"
+    },
+    "projectId": {
+      "type": "integer",
+      "exclusiveMinimum": 0
+    },
+    "environments": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "defaultEnvironment": {
+      "type": "string"
+    },
+    "scan": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/*.{ts,tsx,js,jsx,mjs,cjs,py}"
+          ]
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/node_modules/**",
+            "**/dist/**",
+            "**/*.generated.*"
+          ]
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "codegen": {
+      "type": "object",
+      "properties": {
+        "typescript": {
+          "type": "string"
+        },
+        "python": {
+          "type": "string"
+        },
+        "constName": {
+          "type": "string",
+          "default": "FLAGS"
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "stale": {
+      "type": "object",
+      "properties": {
+        "maxAgeDays": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "default": 90
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "expiry": {
+      "type": "object",
+      "properties": {
+        "warnDays": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 7
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "ownership": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "cache": {
+      "type": "object",
+      "properties": {
+        "ttlSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 30
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "watch": {
+      "type": "object",
+      "properties": {
+        "intervalSeconds": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "default": 15
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    }
+  },
+  "required": [
+    "projectId"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": ".flagsmith-devkit.json"
+}

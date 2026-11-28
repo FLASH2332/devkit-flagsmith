@@ -19,6 +19,7 @@ export const DEFAULT_FUNCTIONS = [
 
 /** .flagsmith-devkit.json */
 export const DevkitConfigSchema = z.object({
+  $schema: z.string().optional(),
   apiUrl: z.string().url().default("http://localhost:8000/api/v1"),
   dashboardUrl: z.string().url().optional(),
   projectId: z.number().int().positive(),
@@ -39,6 +40,8 @@ export const DevkitConfigSchema = z.object({
     })
     .default({}),
   stale: z.object({ maxAgeDays: z.number().int().positive().default(90) }).default({}),
+  expiry: z.object({ warnDays: z.number().int().nonnegative().default(7) }).default({}),
+  ownership: z.object({ required: z.boolean().default(false) }).default({}),
   cache: z.object({ ttlSeconds: z.number().int().nonnegative().default(30) }).default({}),
   watch: z.object({ intervalSeconds: z.number().int().positive().default(15) }).default({}),
 });
@@ -69,6 +72,15 @@ export const ExperimentsFileSchema = z.object({
         status: z.enum(["draft", "running", "done"]).default("running"),
         /** Extra paths (globs) the experiment touches, on top of files referencing its flags. */
         paths: z.array(z.string()).default([]),
+        /** Components the experiment changes (inferred from flag checks too). */
+        components: z.array(z.string()).default([]),
+        /** Routes the experiment changes, e.g. /checkout (inferred from app/ and pages/ files too). */
+        routes: z.array(z.string()).default([]),
+        /**
+         * Mutually exclusive layer. Experiments in the same layer never run on the same user:
+         * each identity is hashed into one experiment of the layer and gets the trait layer_<layer>=<experiment>.
+         */
+        layer: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
       }),
     )
     .default([]),

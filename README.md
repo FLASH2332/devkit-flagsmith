@@ -22,8 +22,8 @@ You need **Node 20+**, **pnpm** and **Docker**.
 
 ```bash
 pnpm install
-pnpm flagsmith:up        # self-hosted Flagsmith at http://localhost:8000
-pnpm seed                # demo org, project, dev/staging/prod, 8 flags; writes FLAGSMITH_ADMIN_KEY to .env
+pnpm bootstrap           # starts self-hosted Flagsmith (http://localhost:8000) and seeds it:
+                         # demo org, project, dev/staging/prod, 8 flags, a 25% rollout; writes FLAGSMITH_ADMIN_KEY to .env
 
 cd examples/demo-app
 pnpm devkit health       # per-flag health dashboard
@@ -55,7 +55,7 @@ Dashboard login for the local instance: see [`infra/flagsmith/seed/seed-data.ts`
 | # | Feature | CLI | VS Code | CI |
 |---|---|:-:|:-:|:-:|
 | 1a | **Type-safe codegen**: TS/Python constants; stale flags marked `@deprecated` | `codegen` | regenerate command | `codegen --check` |
-| 1b | **Experiment bundles**: `EXPERIMENTS` + typed `experimentFlags()` helper | ✓ | | |
+| 1b | **Experiment bundles**: `EXPERIMENTS` + typed `experimentFlags()` helper, `exp:<name>` tags in Flagsmith, guard against editing running experiments | `experiments [sync]` | | `check --base` |
 | 2 | **Code references** on any git host, including `FLAGS.X` aliases | `refs` | tree view, find usages | |
 | 3 | **Stale detection**: missing keys, unused flags, fully rolled-out flags | `stale` | squiggles and hints | ✓ |
 | 4 | **Hover and toggle** | `toggle` | hover table | |
@@ -63,10 +63,11 @@ Dashboard login for the local instance: see [`infra/flagsmith/seed/seed-data.ts`
 | 6 | **Environment diff** | `diff` | | ✓ |
 | 7 | **PR check**: comment, annotations, pass/fail | | | Action |
 | 8 | **Flag dependencies** (`flags.deps.yaml`) + `isEnabledWithDeps()` | `check` | warnings, tree | ✓ |
-| 9 | **CodeLens** rollout state per environment | | ✓ | |
+| 9 | **CodeLens**: state and rollout % per environment, last change, owner, expiry | | ✓ | |
 | 10 | **Environment switcher** | | status bar | |
+| 11 | **Expiry & ownership**: `// @flag-owner @alice @expires 2026-12-31` above a flag check | `health`, `check` | error/warning squiggles, hover, CodeLens | ✓ |
 | 12 | **Flag search palette** | `list` | `Ctrl+Alt+F` | |
-| 14 | **Experiment collision guard** + overlap matrix | `collisions` | webview | ✓ |
+| 14 | **Experiment collision guard**: shared files, components and routes; mutually exclusive `layer`s; combination preview of what users actually see | `collisions [--combos]` | webview | ✓ |
 | N1 | **Flag health dashboard** | `health` | tree colours | |
 | N2 | **Local overrides** (`.flagsmith-local.json`, gitignored) + SDK wrapper | `local set/unset` | status bar, hover | |
 | N3 | **Kill switch**: disable a flag when a metric breaches a threshold | `watch` | | |
@@ -75,14 +76,15 @@ Dashboard login for the local instance: see [`infra/flagsmith/seed/seed-data.ts`
 
 ```
 devkit health                      per-flag age, envs, refs, verdict
-devkit check [--fail-on warning]   all checks (what CI runs)
+devkit check [--fail-on warning] [--base origin/main]   all checks (what CI runs)
 devkit stale                       missing / unused / stale flags
 devkit diff [staging production]   flags that differ between environments
 devkit refs [key]                  code references
 devkit codegen [--check]           write typed constants
-devkit collisions                  experiment overlap matrix
+devkit collisions [--combos]       experiment overlap matrix + flag combinations per env
+devkit experiments [sync]          experiment bundles; sync tags + missing flags to Flagsmith
 devkit local set <key> <value>     force a value locally   (also: unset [key], list)
-devkit list | create <key> | toggle <key> -e <env> [--on|--off] | delete <key>
+devkit list | create <key> | toggle <key> -e <env> [--on|--off] [--yes] | delete <key>
 devkit watch --flag k --env prod --url <metric-url> --threshold 5
 Global: -C <dir>, --refresh, --json
 ```
@@ -116,7 +118,7 @@ Local overrides are ignored when `NODE_ENV=production`.
 
 | File | Purpose |
 |---|---|
-| `.flagsmith-devkit.json` | `projectId`, `environments`, scan globs and extra call names, codegen targets, `stale.maxAgeDays` |
+| `.flagsmith-devkit.json` | `projectId`, `environments`, scan globs and extra call names, codegen targets, `stale.maxAgeDays`, `expiry.warnDays`, `ownership.required` |
 | `flags.deps.yaml` | `rules: [{ child, requires }]` |
 | `flags.experiments.yaml` | `experiments: [{ name, flags, owner, status, paths }]` |
 | `.flagsmith-local.json` | local overrides (gitignored) |
