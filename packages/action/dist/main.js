@@ -42640,10 +42640,13 @@ async function deleteBranch(gh, branch) {
   const { owner, repo } = github.context.repo;
   try {
     await gh.rest.git.deleteRef({ owner, repo, ref: `heads/${branch}` });
+    return true;
   } catch (err) {
     core.warning(`Could not delete branch ${branch}: ${err.message}`);
+    return false;
   }
 }
+var branchCleanupNote = (branch, removed) => `the branch \`${branch}\` ${removed ? "was removed" : "could not be removed (delete it by hand)"}`;
 async function createBranch(gh, branch, sha) {
   const { owner, repo } = github.context.repo;
   try {
@@ -42856,17 +42859,25 @@ Branch \`${branch}\` already exists, so no new draft PR was opened.`);
       written.push(path);
     }
   } catch (err) {
-    await deleteBranch(gh, branch);
-    await reply(gh, n, `${created}
+    const removed = await deleteBranch(gh, branch);
+    await reply(
+      gh,
+      n,
+      `${created}
 
-Writing the skeleton to \`${branch}\` failed (${err.message}); the branch was removed and no draft PR was opened.`);
+Writing the skeleton to \`${branch}\` failed (${err.message}); ${branchCleanupNote(branch, removed)} and no draft PR was opened.`
+    );
     return;
   }
   if (!written.length) {
-    await deleteBranch(gh, branch);
-    await reply(gh, n, `${created}
+    const removed = await deleteBranch(gh, branch);
+    await reply(
+      gh,
+      n,
+      `${created}
 
-The proposal had no new files to write${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}, so no draft PR was opened.`);
+The proposal had no new files to write${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}, so no draft PR was opened${removed ? "" : `; ${branchCleanupNote(branch, false)}`}.`
+    );
     return;
   }
   const body = [
@@ -42950,14 +42961,21 @@ function uniformState(snapshot, flag) {
   if (states.every((s) => !s.enabled)) return "off";
   return null;
 }
+function oldUnusedFlags(findings, snapshot, maxAgeDays, now) {
+  const created = new Map(snapshot.flags.map((f) => [f.name, f.createdDate]));
+  return findings.filter((f) => f.check === "unused" && f.flag).map((f) => f.flag).filter((name) => {
+    const date = created.get(name);
+    return !!date && ageInDays(date, now) >= maxAgeDays;
+  });
+}
 async function runStaleCleanup(ws, gh, llm, dir) {
   const snapshot = await fetchSnapshot(createClient(ws), ws.config.projectId);
   const refs = await scanWorkspace(ws.root, ws.config, snapshot.flags.map((f) => f.name));
   const maxAgeDays = ws.config.conventions.maxAgeDays ?? ws.config.stale.maxAgeDays;
   const findings = findStale(snapshot, refs, { maxAgeDays });
   const stale = findings.filter((f) => f.check === "stale" && f.flag);
-  const unused = findings.filter((f) => f.check === "unused" && f.flag).map((f) => f.flag);
-  core5.info(`${stale.length} stale flag(s) older than ${maxAgeDays} days, ${unused.length} not referenced in code.`);
+  const unused = oldUnusedFlags(findings, snapshot, ws.config.stale.maxAgeDays);
+  core5.info(`${stale.length} stale flag(s) older than ${maxAgeDays} days, ${unused.length} old flag(s) not referenced in code.`);
   if (!llm) {
     await upsertStaleIssue(gh, stale, unused, maxAgeDays);
     return;
@@ -42993,7 +43011,7 @@ async function runStaleCleanup(ws, gh, llm, dir) {
       if (pr) opened.push(`${flag}: ${pr}`);
       else failed.push(`${flag} (branch chore/remove-flag-${flag} already exists)`);
     } catch (err) {
-      failed.push(`${flag} (${err.message}; branch removed)`);
+      failed.push(`${flag} (${err.message})`);
     }
   }
   const summary3 = [
@@ -43012,7 +43030,7 @@ async function runStaleCleanup(ws, gh, llm, dir) {
 async function upsertStaleIssue(gh, stale, unused, maxAgeDays) {
   const { owner, repo } = github4.context.repo;
   const login = botLogin();
-  const issues = await gh.paginate(gh.rest.issues.listForRepo, { owner, repo, state: "open", creator: login, per_page: 100 });
+  const issues = await gh.paginate(gh.rest.issues.listForRepo, { owner, repo, state: "open", per_page: 100 });
   const existing = issues.find((i) => !i.pull_request && i.title === STALE_ISSUE_TITLE && isTrustedAuthor(i.user, login));
   if (!stale.length && !unused.length && !existing) {
     core5.info("No stale flags; no issue needed.");
@@ -43070,8 +43088,8 @@ async function openRemovalPr(gh, base, flag, keep, changes) {
     });
     return data.html_url;
   } catch (err) {
-    await deleteBranch(gh, branch);
-    throw err;
+    const removed = await deleteBranch(gh, branch);
+    throw new Error(`${err.message}; ${branchCleanupNote(branch, removed)}`);
   }
 }
 

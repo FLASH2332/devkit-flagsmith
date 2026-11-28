@@ -8,6 +8,7 @@ import {
   createBranch,
   createDevFlag,
   defaultBranch,
+  branchCleanupNote,
   deleteBranch,
   findComment,
   getFile,
@@ -171,13 +172,21 @@ async function approveOnIssue(gh: Octokit, n: number, title: string, flag: strin
       written.push(path);
     }
   } catch (err) {
-    await deleteBranch(gh, branch);
-    await reply(gh, n, `${created}\n\nWriting the skeleton to \`${branch}\` failed (${(err as Error).message}); the branch was removed and no draft PR was opened.`);
+    const removed = await deleteBranch(gh, branch);
+    await reply(
+      gh,
+      n,
+      `${created}\n\nWriting the skeleton to \`${branch}\` failed (${(err as Error).message}); ${branchCleanupNote(branch, removed)} and no draft PR was opened.`,
+    );
     return;
   }
   if (!written.length) {
-    await deleteBranch(gh, branch);
-    await reply(gh, n, `${created}\n\nThe proposal had no new files to write${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}, so no draft PR was opened.`);
+    const removed = await deleteBranch(gh, branch);
+    await reply(
+      gh,
+      n,
+      `${created}\n\nThe proposal had no new files to write${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}, so no draft PR was opened${removed ? "" : `; ${branchCleanupNote(branch, false)}`}.`,
+    );
     return;
   }
   const body = [

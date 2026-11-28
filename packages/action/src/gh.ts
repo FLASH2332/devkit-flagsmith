@@ -101,15 +101,21 @@ export async function defaultBranch(gh: Octokit): Promise<{ name: string; sha: s
   return { name: data.default_branch, sha: ref.data.object.sha };
 }
 
-/** Delete a branch, ignoring errors (cleanup after a failed write). */
-export async function deleteBranch(gh: Octokit, branch: string): Promise<void> {
+/** Delete a branch (cleanup after a failed write). False, with a warning, when that fails too. */
+export async function deleteBranch(gh: Octokit, branch: string): Promise<boolean> {
   const { owner, repo } = github.context.repo;
   try {
     await gh.rest.git.deleteRef({ owner, repo, ref: `heads/${branch}` });
+    return true;
   } catch (err) {
     core.warning(`Could not delete branch ${branch}: ${(err as Error).message}`);
+    return false;
   }
 }
+
+/** "the branch `x` was removed" / "the branch `x` could not be removed" for replies. */
+export const branchCleanupNote = (branch: string, removed: boolean) =>
+  `the branch \`${branch}\` ${removed ? "was removed" : "could not be removed (delete it by hand)"}`;
 
 /** Create `branch` at `sha`. False when it already exists. */
 export async function createBranch(gh: Octokit, branch: string, sha: string): Promise<boolean> {

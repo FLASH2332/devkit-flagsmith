@@ -3,7 +3,7 @@ import { DEFAULT_LLM_BASE_URL, GITHUB_MODELS_BASE_URL } from "@flagsmith-devkit/
 import { decodeData, encodeData, replaceData, repoPath, type ReviewData } from "../src/data.js";
 import { canApprove, parseFlagCommand, safeSkeletonPath } from "../src/flag-command.js";
 import { GITHUB_MODELS_DEFAULT_MODEL, selectLlm } from "../src/llm.js";
-import { uniformState } from "../src/stale-cleanup.js";
+import { oldUnusedFlags, uniformState } from "../src/stale-cleanup.js";
 import { isTrustedAuthor, matchesNamePattern } from "../src/gh.js";
 
 describe("parseFlagCommand", () => {
@@ -156,5 +156,22 @@ describe("matchesNamePattern", () => {
     expect(matchesNamePattern("checkout_v2", "^[a-z][a-z0-9_]*$")).toBe(true);
     expect(matchesNamePattern("Checkout", "^[a-z][a-z0-9_]*$")).toBe(false);
     expect(matchesNamePattern("anything", "([")).toBe("invalid-pattern");
+  });
+});
+
+describe("oldUnusedFlags", () => {
+  const flag = (name: string, createdDate: string) => ({ id: 1, name, description: "", createdDate, owners: [], archived: false, states: {} });
+  const snapshot = {
+    fetchedAt: "",
+    projectId: 1,
+    environments: [],
+    flags: [flag("old_unused", "2026-01-01T00:00:00Z"), flag("fresh_unused", "2026-11-27T00:00:00Z")],
+  };
+  const unused = (name: string) => ({ check: "unused" as const, severity: "warning" as const, flag: name, message: "" });
+
+  it("lists only unused flags older than maxAgeDays", () => {
+    const now = new Date("2026-11-28T00:00:00Z");
+    const findings = [unused("old_unused"), unused("fresh_unused"), unused("not_in_snapshot")];
+    expect(oldUnusedFlags(findings, snapshot, 90, now)).toEqual(["old_unused"]);
   });
 });

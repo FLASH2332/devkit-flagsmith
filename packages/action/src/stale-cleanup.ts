@@ -3,6 +3,7 @@ import { join } from "node:path";
 import * as core from "@actions/core";
 import * as github from "@actions/github";
 import {
+  ageInDays,
   createClient,
   fetchSnapshot,
   findStale,
@@ -14,7 +15,17 @@ import {
   type Workspace,
 } from "@flagsmith-devkit/core";
 import { repoPath } from "./data.js";
-import { botLogin, createBranch, defaultBranch, deleteBranch, getFile, isTrustedAuthor, putFile, type Octokit } from "./gh.js";
+import {
+  botLogin,
+  branchCleanupNote,
+  createBranch,
+  defaultBranch,
+  deleteBranch,
+  getFile,
+  isTrustedAuthor,
+  putFile,
+  type Octokit,
+} from "./gh.js";
 
 export const STALE_ISSUE_TITLE = "Stale feature flags";
 const MAX_PRS = 3;
@@ -33,6 +44,21 @@ export function uniformState(snapshot: FlagSnapshot, flag: string): "on" | "off"
   return null;
 }
 
+/**
+ * "unused" findings (in Flagsmith, no code references) for flags older than `maxAgeDays`. Fresh flags,
+ * e.g. one just created by `/flag approve` while its PR is a draft, are left out.
+ */
+export function oldUnusedFlags(findings: Finding[], snapshot: FlagSnapshot, maxAgeDays: number, now?: Date): string[] {
+  const created = new Map(snapshot.flags.map((f) => [f.name, f.createdDate]));
+  return findings
+    .filter((f) => f.check === "unused" && f.flag)
+    .map((f) => f.flag!)
+    .filter((name) => {
+      const date = created.get(name);
+      return !!date && ageInDays(date, now) >= maxAgeDays;
+    });
+}
+
 /** `stale-cleanup` mode (scheduled, default branch checkout): issue without a model, removal PRs with one. */
 export async function runStaleCleanup(ws: Workspace, gh: Octokit, llm: LlmClient | null, dir: string): Promise<void> {
   const snapshot = await fetchSnapshot(createClient(ws), ws.config.projectId);
@@ -41,8 +67,8 @@ export async function runStaleCleanup(ws: Workspace, gh: Octokit, llm: LlmClient
   const findings = findStale(snapshot, refs, { maxAgeDays });
   const stale = findings.filter((f) => f.check === "stale" && f.flag);
   // No code references: nothing to remove from code, they can just be deleted in Flagsmith.
-  const unused = findings.filter((f) => f.check === "unused" && f.flag).map((f) => f.flag!);
-  core.info(`${stale.length} stale flag(s) older than ${maxAgeDays} days, ${unused.length} not referenced in code.`);
+  const unused = oldUnusedFlags(findings, snapshot, ws.config.stale.maxAgeDays);
+  core.info(`${stale.length} stale flag(s) older than ${maxAgeDays} days, ${unused.length} old flag(s) not referenced in code.`);
 
   if (!llm) {
     await upsertStaleIssue(gh, stale, unused, maxAgeDays);
@@ -81,7 +107,7 @@ export async function runStaleCleanup(ws: Workspace, gh: Octokit, llm: LlmClient
       if (pr) opened.push(`${flag}: ${pr}`);
       else failed.push(`${flag} (branch chore/remove-flag-${flag} already exists)`);
     } catch (err) {
-      failed.push(`${flag} (${(err as Error).message}; branch removed)`);
+      failed.push(`${flag} (${(err as Error).message})`);
     }
   }
 
@@ -102,7 +128,7 @@ export async function runStaleCleanup(ws: Workspace, gh: Octokit, llm: LlmClient
 async function upsertStaleIssue(gh: Octokit, stale: Finding[], unused: string[], maxAgeDays: number): Promise<void> {
   const { owner, repo } = github.context.repo;
   const login = botLogin();
-  const issues = await gh.paginate(gh.rest.issues.listForRepo, { owner, repo, state: "open", creator: login, per_page: 100 });
+  const issues = await gh.paginate(gh.rest.issues.listForRepo, { owner, repo, state: "open", per_page: 100 });
   // Title alone could be forged by anyone; only update the bot's own issue.
   const existing = issues.find((i) => !i.pull_request && i.title === STALE_ISSUE_TITLE && isTrustedAuthor(i.user, login));
   if (!stale.length && !unused.length && !existing) {
@@ -171,7 +197,7 @@ async function openRemovalPr(
     });
     return data.html_url;
   } catch (err) {
-    await deleteBranch(gh, branch);
-    throw err;
+    const removed = await deleteBranch(gh, branch);
+    throw new Error(`${(err as Error).message}; ${branchCleanupNote(branch, removed)}`);
   }
 }
