@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { registerAgent } from "./agent/index.js";
 import { registerCommands } from "./commands/index.js";
 import { registerCodeActions } from "./providers/code-actions.js";
 import { registerCodeLens } from "./providers/codelens.js";
@@ -23,6 +24,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerStatusBar(store),
     vscode.window.registerTreeDataProvider("flagsmithDevkit.flags", new FlagsTree(store)),
   );
+
+  // Flag Agent UI (MCP server, pending changes, feature requests) must never break activation.
+  try {
+    context.subscriptions.push(registerAgent(context, store));
+  } catch (err) {
+    console.error("Flagsmith DevKit: agent UI failed to start", err);
+  }
 
   // Reload when DevKit config or local overrides change on disk.
   const configWatcher = vscode.workspace.createFileSystemWatcher("**/{.flagsmith-devkit.json,flags.deps.yaml,flags.experiments.yaml,.env}");

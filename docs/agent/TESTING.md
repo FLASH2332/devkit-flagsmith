@@ -53,3 +53,27 @@ Things to check in the end-of-build test session. Add to this as features land.
 - [ ] Bad input: unknown flag gets a "Did you mean" error, unknown environment lists the real ones, `propose_create_flag` with `Bad-Name` cites the naming convention; no plan file is written
 - [ ] `propose_experiment_rollout checkout_button_test` creates a toggle + set_value(`green`) plan with the readout as evidence; `checkout_pricing_test` (SRM) is refused with the readout
 - [ ] Prompts: `incident_response` with files leads to `incident_suspects` → `propose_kill_switch` with evidence; `release_notes` proposes nothing
+
+## CLI agent commands
+- [ ] `devkit plan list` / `plan show <id>` after an agent proposal: table with id, status, title, created, source; `show` prints reason, preview, evidence
+- [ ] `devkit plan approve <id>` against live Flagsmith: per-action `✓` lines, plan becomes `applied`, the dashboard shows the change; a failing action prints `✗`, the plan is `failed` and the exit code is 1
+- [ ] A plan touching a protected environment (e.g. production): `plan approve <id>` names the environments and exits 1 with nothing changed; `--yes-production` applies it
+- [ ] `devkit plan reject <id> --reason "..."` marks it `rejected`; approving it afterwards is refused
+- [ ] `devkit propose-feature <issue#>` with Ollama (`DEVKIT_LLM_BASE_URL=http://localhost:11434/v1`, `DEVKIT_LLM_MODEL=...`, `DEVKIT_LLM_API_KEY=ollama`, plus `GITHUB_TOKEN` for private repos) prints the proposal; without a model it prints `No model configured (set DEVKIT_LLM_API_KEY)` and exits 0
+- [ ] `devkit propose-feature --file request.md --apply` on a clean tree: new branch `feature/<flag>`, skeleton files written (none outside the repo, none under `.github/`, existing files untouched) and a pending `create_flag` plan (enabled only in `dev*` envs) with `devkit plan approve <id>` printed; on a dirty tree it refuses
+- [ ] `devkit review --base main` as a git pre-push hook (`devkit review --no-model --fail-on error`): exits 1 on a payment/auth change without a flag, 0 otherwise; `--json` prints the raw result
+- [ ] `devkit mcp -C examples/demo-app` in Claude Code (`.mcp.json` command `devkit`, args `["mcp","-C","examples/demo-app"]`): connects, nothing but JSON-RPC on stdout
+
+## VS Code agent UI
+- [ ] `pnpm --filter flagsmith-devkit build` produces `dist/extension.js` and `dist/mcp.js`; `node packages/vscode/dist/mcp.js --cwd examples/demo-app` answers an `initialize` line on stdout
+- [ ] Copilot agent mode (VS Code ≥ 1.101, no `mcp.json`): "Flagsmith DevKit" appears under MCP servers and the tools picker lists its read and `propose_*` tools; the server starts with the workspace root (Output → MCP: Flagsmith DevKit)
+- [ ] Ask the agent to turn a flag on in staging: `Agent proposed: …` notification appears; Pending changes shows it with a badge of 1; the dashboard is unchanged
+- [ ] Review: the panel shows title, reason, source, proposed time, the rendered preview (bold, `code`, nested bullets) and evidence; HTML in the reason or evidence shows as text
+- [ ] Approve & apply: progress notification, `✓` per action, plan `applied` in the tree and panel, flag changed in the dashboard and in hovers/CodeLens; the agent's `get_plan` sees `applied`
+- [ ] A plan touching production: banner in the panel, then a modal `This changes production — apply anyway?`; Cancel leaves it pending with the buttons enabled, Apply applies it
+- [ ] Reject (panel, notification, or inline ✕ in the tree): plan `rejected`, nothing changes in Flagsmith; approving it afterwards says it's already rejected
+- [ ] A failing action (e.g. flag deleted in the dashboard first): `✗` with the error, plan `failed`, error banner in the panel
+- [ ] Flagsmith API down or no admin key: the extension still activates; Pending changes and the MCP registration don't throw (check the "Flagsmith DevKit Agent" output)
+- [ ] `Flagsmith: Write MCP config for other agents` → Claude Code / Cursor: `.mcp.json` gets `flagsmith-devkit` next to existing servers; Claude Code `/mcp` shows it connected. Picking VS Code also writes `.vscode/mcp.json` (`servers`, `type: stdio`); an invalid existing file is reported, not overwritten
+- [ ] Feature requests: signed in to GitHub in VS Code (Accounts menu), label an issue `feature` → within 5 min (or `Flagsmith: Check GitHub feature requests`) `Feature request #N: …`; "Plan with agent" opens agent chat with the prompt; "Open issue" opens the browser; restarting VS Code doesn't repeat it; first run on a repo only notifies issues from the last 24h
+- [ ] Feature requests without sign-in: public repo works unauthenticated; private repo fails quietly (logged, backs off) unless run by hand

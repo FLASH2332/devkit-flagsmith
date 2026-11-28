@@ -14,3 +14,15 @@ Flagsmith flags inside the editor, for self-hosted Flagsmith.
 - **Flag search palette** (`Ctrl+Alt+F`).
 
 Activation requires a `.flagsmith-devkit.json` in the workspace and `FLAGSMITH_ADMIN_KEY` set in the environment or in a `.env` file.
+
+## Flag Agent
+
+AI agents can propose Flagsmith changes; only you can apply them.
+
+- **MCP server, no setup.** The extension registers the Flagsmith DevKit MCP server (bundled as `dist/mcp.js`) with VS Code, so Copilot agent mode and other in-editor agents get the read tools, the `propose_*` tools and the prompts. No agent tool changes Flagsmith: each proposal is saved as a pending plan in `.flagsmith-devkit/plans/`.
+- **Pending changes** in the explorer lists proposals waiting for approval (with a count badge), then recently decided ones. When an agent proposes something you get an `Agent proposed: …` notification with Review, Approve and Reject.
+- **Review change** shows the title, the agent's reason, what changes in each environment and the code it touches, plus any evidence. **Approve & apply** applies the plan to Flagsmith with a progress notification and shows `✓`/`✗` per action; plans that touch a protected environment (`protectedEnvironments`, default `production`) ask again in a modal first. **Reject** marks it rejected and nothing changes.
+- **Flagsmith: Write MCP config for other agents** writes `.mcp.json` (Claude Code, Cursor) and optionally `.vscode/mcp.json`, pointing at the bundled server for this workspace. Existing servers in those files are kept.
+- **Feature requests.** Every 5 minutes the extension checks the GitHub repo (`github.repo`, or the `origin` remote) for open issues labelled `github.featureLabel` (default `feature`), using your VS Code GitHub sign-in or `GITHUB_TOKEN` when available. A new issue shows `Feature request #N: …` with **Plan with agent**, which opens agent chat with a planning prompt (or copies it to the clipboard). Run `Flagsmith: Check GitHub feature requests` to check now.
+
+Logs go to the **Flagsmith DevKit Agent** output channel.
