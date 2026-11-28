@@ -2,6 +2,13 @@
 
 Written Nov 28 for branch `agents-test`. Commands are PowerShell.
 
+## Start here
+
+1. Run `corepack enable` once in an administrator terminal (section 2). Without it the `pnpm` commands fail.
+2. Reset the test data (section 2).
+3. Do the most important untested check, the agent in VS Code (section 3.3): press F5, ask Copilot to turn a flag on, then approve it.
+4. To try a real codebase, start with bcgov/mds (sections 4 and 5).
+
 ## 1. What's in the project
 
 | Surface | Package | What it does |
@@ -213,7 +220,7 @@ Its flag keys are listed in `services/common/src/utils/feature_flags.json` (37 w
 
 ## 5. Repositories
 
-Facts below were read from GitHub's public API on Nov 28. None of these repos has been cloned or run with DevKit. Check each LICENSE file before reusing code.
+Facts below were read from GitHub's public API on Nov 28. None of these repos has been cloned or run with DevKit. Check each LICENSE file before reusing code. The enum-key and false-positive behaviour in section 4 was tested only on sample lines of code.
 
 ### Official (github.com/Flagsmith)
 
@@ -237,3 +244,15 @@ Facts below were read from GitHub's public API on Nov 28. None of these repos ha
 | [WasiqB/ultra-reporter-app](https://github.com/WasiqB/ultra-reporter-app) | AGPL-3.0 | Small, pushed Jan 2026 | Its own feature-toggle package with two flags |
 
 **Suggested order:** a `flagsmith-js-examples` app (10 minutes), then bcgov/mds (real value), then Flagsmith itself.
+
+## Sources
+
+- [Flagsmith on GitHub](https://github.com/flagsmith)
+- [Flagsmith/flagsmith](https://github.com/Flagsmith/flagsmith)
+- [Flagsmith open source](https://www.flagsmith.com/open-source)
+- [Flagsmith TypeScript repositories](https://github.com/orgs/Flagsmith/repositories?language=typescript&type=all)
+- [Go client docs](https://docs.flagsmith.com/clients/go)
+- [Next.js example](https://www.flagsmith.com/blog/typescript-feature-flags-next-js-example)
+- [GitHub API, official repos](https://api.github.com/orgs/Flagsmith/repos)
+- [ecosyste.ms dependents](https://repos.ecosyste.ms/api/v1/usage/npm/flagsmith/dependencies)
+- [bcgov/mds](https://github.com/bcgov/mds)
