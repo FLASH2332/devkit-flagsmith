@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import fg from "fast-glob";
 import { z } from "zod";
 import type { FlagSnapshot } from "../api/types.js";
 import type { Workspace } from "../config/load.js";
+import { DEFAULT_FUNCTIONS } from "../config/schema.js";
+import { GENERATED_TESTS, scanWorkspace, type FlagRef } from "../scanner/scan.js";
 import type { LlmClient } from "../llm/client.js";
 import { normalizeFlagName, type RiskFinding } from "./risk.js";
 
@@ -27,12 +32,68 @@ const ProposalSchema = z.object({
   risks: z.array(z.string()).default([]),
 });
 
-/** Feature 8: model proposes a flag, rollout and code skeleton for a feature request. Null without a usable reply. */
-export async function proposeFeature(ws: Workspace, snapshot: FlagSnapshot, llm: LlmClient, issue: IssueInput): Promise<FeatureProposal | null> {
+/** What the model needs to write a skeleton that fits this project instead of a generic one. */
+export interface ProjectContext {
+  /** Workspace-relative source files (scan.include minus excludes), capped. */
+  files: string[];
+  /** Real flag checks from the code, at most one per file. */
+  flagUsage: { file: string; code: string }[];
+  /** Import lines that bring the flag functions into those files. */
+  imports: string[];
+}
+
+const MAX_CONTEXT_FILES = 100;
+const MAX_USAGE_EXAMPLES = 3;
+
+/**
+ * Source files, a few real flag checks and their imports, so a proposed skeleton uses the project's own
+ * language, layout and flag calls. Never throws: an unreadable workspace gives an empty context.
+ */
+export async function projectContext(ws: Workspace, refs?: FlagRef[]): Promise<ProjectContext> {
+  try {
+    const { include, exclude, functions } = ws.config.scan;
+    const files = (await fg(include, { cwd: ws.root, ignore: [...exclude, GENERATED_TESTS], dot: false })).sort();
+    const found = refs ?? (await scanWorkspace(ws.root, ws.config));
+    const usage = new Map<string, string>();
+    for (const r of found) {
+      if (r.kind === "call" && !usage.has(r.file)) usage.set(r.file, r.snippet);
+      if (usage.size >= MAX_USAGE_EXAMPLES) break;
+    }
+    const fnNames = [...DEFAULT_FUNCTIONS, ...functions];
+    const imports = new Set<string>();
+    for (const file of usage.keys()) {
+      for (const line of readFileSync(join(ws.root, file), "utf8").split(/\r?\n/)) {
+        const t = line.trim();
+        if (/^(import|from)\s|require\(/.test(t) && fnNames.some((n) => t.includes(n))) imports.add(t);
+      }
+    }
+    return {
+      files: files.slice(0, MAX_CONTEXT_FILES),
+      flagUsage: [...usage].map(([file, code]) => ({ file, code })),
+      imports: [...imports],
+    };
+  } catch {
+    return { files: [], flagUsage: [], imports: [] };
+  }
+}
+
+/**
+ * Feature 8: model proposes a flag, rollout and code skeleton for a feature request. Null without a usable reply.
+ * `context` defaults to {@link projectContext} of the workspace; pass it when the refs are already scanned.
+ */
+export async function proposeFeature(
+  ws: Workspace,
+  snapshot: FlagSnapshot,
+  llm: LlmClient,
+  issue: IssueInput,
+  context?: ProjectContext,
+): Promise<FeatureProposal | null> {
   const existing = snapshot.flags.map((f) => f.name);
+  const project = context ?? (await projectContext(ws));
   const system = `You plan the flagged rollout of a feature request. Propose one new feature flag (snake_case, matching ${ws.config.conventions.namePattern}, not one of the existing names), ordered rollout steps across environments (${snapshot.environments.map((e) => e.name).join(", ")}), a short code skeleton that gates the feature behind the flag, and risks.
+The skeleton must fit the existing project in "project": use only the languages and frameworks its files use, put new files next to the related existing files, and check the flag exactly like "project.flagUsage" with the same imports as "project.imports". Do not invent directories, frameworks or helper modules the project does not have. A skeleton entry for an existing file shows only the lines to change.
 Reply as JSON: {"flag":string,"summary":string,"rollout":string[],"skeleton":[{"file":string,"language":string,"code":string}],"risks":string[]}`;
-  const user = JSON.stringify({ title: issue.title, body: issue.body.slice(0, 8000), existingFlags: existing });
+  const user = JSON.stringify({ title: issue.title, body: issue.body.slice(0, 8000), existingFlags: existing, project });
   const reply = await llm.completeJson(system, user, ProposalSchema, { maxTokens: 2500 });
   if (!reply) return null;
   const flag = normalizeFlagName(reply.flag, existing, ws.config.conventions.namePattern);

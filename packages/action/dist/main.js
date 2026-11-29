@@ -37016,7 +37016,7 @@ var require_out4 = __commonJS({
 });
 
 // src/main.ts
-var import_node_path12 = require("path");
+var import_node_path13 = require("path");
 var core6 = __toESM(require_core());
 var github5 = __toESM(require_github());
 
@@ -42438,6 +42438,9 @@ function renderReviewMarkdown(r, opts = {}) {
 }
 
 // ../core/src/agent/feature.ts
+var import_node_fs7 = require("fs");
+var import_node_path8 = require("path");
+var import_fast_glob4 = __toESM(require_out4(), 1);
 var ProposalSchema = external_exports.object({
   flag: external_exports.string().min(1),
   summary: external_exports.string().default(""),
@@ -42445,11 +42448,42 @@ var ProposalSchema = external_exports.object({
   skeleton: external_exports.array(external_exports.object({ file: external_exports.string(), language: external_exports.string().default(""), code: external_exports.string() })).default([]),
   risks: external_exports.array(external_exports.string()).default([])
 });
-async function proposeFeature(ws, snapshot, llm, issue) {
+var MAX_CONTEXT_FILES = 100;
+var MAX_USAGE_EXAMPLES = 3;
+async function projectContext(ws, refs) {
+  try {
+    const { include, exclude, functions } = ws.config.scan;
+    const files = (await (0, import_fast_glob4.default)(include, { cwd: ws.root, ignore: [...exclude, GENERATED_TESTS], dot: false })).sort();
+    const found = refs ?? await scanWorkspace(ws.root, ws.config);
+    const usage = /* @__PURE__ */ new Map();
+    for (const r of found) {
+      if (r.kind === "call" && !usage.has(r.file)) usage.set(r.file, r.snippet);
+      if (usage.size >= MAX_USAGE_EXAMPLES) break;
+    }
+    const fnNames = [...DEFAULT_FUNCTIONS, ...functions];
+    const imports = /* @__PURE__ */ new Set();
+    for (const file of usage.keys()) {
+      for (const line of (0, import_node_fs7.readFileSync)((0, import_node_path8.join)(ws.root, file), "utf8").split(/\r?\n/)) {
+        const t = line.trim();
+        if (/^(import|from)\s|require\(/.test(t) && fnNames.some((n) => t.includes(n))) imports.add(t);
+      }
+    }
+    return {
+      files: files.slice(0, MAX_CONTEXT_FILES),
+      flagUsage: [...usage].map(([file, code]) => ({ file, code })),
+      imports: [...imports]
+    };
+  } catch {
+    return { files: [], flagUsage: [], imports: [] };
+  }
+}
+async function proposeFeature(ws, snapshot, llm, issue, context6) {
   const existing = snapshot.flags.map((f) => f.name);
+  const project = context6 ?? await projectContext(ws);
   const system = `You plan the flagged rollout of a feature request. Propose one new feature flag (snake_case, matching ${ws.config.conventions.namePattern}, not one of the existing names), ordered rollout steps across environments (${snapshot.environments.map((e) => e.name).join(", ")}), a short code skeleton that gates the feature behind the flag, and risks.
+The skeleton must fit the existing project in "project": use only the languages and frameworks its files use, put new files next to the related existing files, and check the flag exactly like "project.flagUsage" with the same imports as "project.imports". Do not invent directories, frameworks or helper modules the project does not have. A skeleton entry for an existing file shows only the lines to change.
 Reply as JSON: {"flag":string,"summary":string,"rollout":string[],"skeleton":[{"file":string,"language":string,"code":string}],"risks":string[]}`;
-  const user = JSON.stringify({ title: issue.title, body: issue.body.slice(0, 8e3), existingFlags: existing });
+  const user = JSON.stringify({ title: issue.title, body: issue.body.slice(0, 8e3), existingFlags: existing, project });
   const reply2 = await llm.completeJson(system, user, ProposalSchema, { maxTokens: 2500 });
   if (!reply2) return null;
   const flag = normalizeFlagName(reply2.flag, existing, ws.config.conventions.namePattern);
@@ -42482,12 +42516,12 @@ async function removeFlagWithModel(llm, file, flag, keep) {
 
 // ../core/src/codegen/tests.ts
 var import_node_crypto3 = require("crypto");
-var import_node_fs7 = require("fs");
-var import_node_path8 = require("path");
-
-// ../core/src/experiments/create.ts
 var import_node_fs8 = require("fs");
 var import_node_path9 = require("path");
+
+// ../core/src/experiments/create.ts
+var import_node_fs9 = require("fs");
+var import_node_path10 = require("path");
 var import_yaml2 = __toESM(require_dist(), 1);
 
 // src/comment.ts
@@ -42597,7 +42631,7 @@ var core2 = __toESM(require_core());
 var github2 = __toESM(require_github());
 
 // src/gh.ts
-var import_node_path10 = require("path");
+var import_node_path11 = require("path");
 var core = __toESM(require_core());
 var github = __toESM(require_github());
 function loadActionWorkspace() {
@@ -42608,10 +42642,10 @@ function loadActionWorkspace() {
     core.setSecret(adminKey);
     process.env.FLAGSMITH_ADMIN_KEY = adminKey;
   }
-  return loadWorkspace((0, import_node_path10.resolve)(core.getInput("working-directory") || "."));
+  return loadWorkspace((0, import_node_path11.resolve)(core.getInput("working-directory") || "."));
 }
 function workspaceDir(ws) {
-  return (0, import_node_path10.relative)(process.env.GITHUB_WORKSPACE ?? process.cwd(), ws.root).replace(/\\/g, "/");
+  return (0, import_node_path11.relative)(process.env.GITHUB_WORKSPACE ?? process.cwd(), ws.root).replace(/\\/g, "/");
 }
 function octokit() {
   const token = core.getInput("github-token");
@@ -42983,8 +43017,8 @@ function llmFromInputs() {
 }
 
 // src/stale-cleanup.ts
-var import_node_fs9 = require("fs");
-var import_node_path11 = require("path");
+var import_node_fs10 = require("fs");
+var import_node_path12 = require("path");
 var core5 = __toESM(require_core());
 var github4 = __toESM(require_github());
 var STALE_ISSUE_TITLE = "Stale feature flags";
@@ -43033,7 +43067,7 @@ async function runStaleCleanup(ws, gh, llm, dir) {
     const changes = [];
     let ok = true;
     for (const file of files) {
-      const content = (0, import_node_fs9.readFileSync)((0, import_node_path11.join)(ws.root, file), "utf8");
+      const content = (0, import_node_fs10.readFileSync)((0, import_node_path12.join)(ws.root, file), "utf8");
       const next = await removeFlagWithModel(llm, { path: file, content }, flag, keep);
       if (!next) {
         failed.push(`${flag} (${file}: ${llm.lastError ?? "no usable reply"})`);
@@ -43181,7 +43215,7 @@ async function runCheck(ws, llm) {
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
   for (const f of report.findings) {
     const r = f.refs?.[0];
-    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path12.relative)(repoRoot, (0, import_node_path12.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
+    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path13.relative)(repoRoot, (0, import_node_path13.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
     if (f.severity === "error") core6.error(f.message, props);
     else if (f.severity === "warning") core6.warning(f.message, props);
     else core6.notice(f.message, props);

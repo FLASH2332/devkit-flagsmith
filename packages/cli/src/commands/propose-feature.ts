@@ -5,6 +5,7 @@ import type { Command } from "commander";
 import {
   createLlm,
   createPlan,
+  projectContext,
   proposeFeature,
   renderFeatureProposal,
   repoFromRemote,
@@ -127,7 +128,7 @@ export function registerProposeFeature(program: Command, ctx: () => Context) {
       }
 
       const { snapshot, refs } = await c.load();
-      const proposal = await proposeFeature(c.ws, snapshot, llm, input);
+      const proposal = await proposeFeature(c.ws, snapshot, llm, input, await projectContext(c.ws, refs));
       if (!proposal) fail("The model returned no usable proposal.");
       if (!json) process.stdout.write(renderFeatureProposal(proposal));
       else if (!opts.apply) printJson(proposal);

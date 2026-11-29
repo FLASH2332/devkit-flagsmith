@@ -95,12 +95,14 @@ export { listFeatureRequests, repoFromRemote, type FeatureRequest } from "./agen
 export { gitDiff, riskScan, suggestFlagName, trimDiff, type RiskFinding } from "./agent/risk.js";
 export { renderReviewMarkdown, reviewChanges, type ReviewResult } from "./agent/review.js";
 export {
+  projectContext,
   proposeFeature,
   removeFlagWithModel,
   renderFeatureProposal,
   wrapWithModel,
   type FeatureProposal,
   type IssueInput,
+  type ProjectContext,
 } from "./agent/feature.js";
 export {
   generateTestFile,
