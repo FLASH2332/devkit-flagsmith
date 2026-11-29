@@ -11,6 +11,7 @@ import {
   buildProjectConfig,
   CONFIG_FILE,
   createFlag,
+  detectCodegen,
   detectPackageManager,
   fetchSnapshot,
   findUp,
@@ -24,7 +25,9 @@ import {
   loadWorkspace,
   missingFlagKeys,
   planReset,
+  runCodegen,
   runScriptCommand,
+  setConfigCodegen,
   scanWorkspace,
   setConfigProjectId,
   WORKFLOW_FILE,
@@ -73,7 +76,7 @@ async function runInit(root: string): Promise<void> {
   try {
     const configPath = join(root, CONFIG_FILE);
     const existing = existsSync(configPath)
-      ? (JSON.parse(readFileSync(configPath, "utf8")) as { apiUrl?: string; projectId?: number })
+      ? (JSON.parse(readFileSync(configPath, "utf8")) as { apiUrl?: string; projectId?: number; codegen?: { typescript?: string; python?: string } })
       : undefined;
     loadDotEnv(root);
     console.log(pc.bold(`Setting up Flagsmith DevKit in ${root}`));
@@ -104,11 +107,15 @@ async function runInit(root: string): Promise<void> {
     // The .env that already supplies the key (here or in a parent folder) is left alone.
     const needsEnv = !envKey || !findUp(".env", root);
     const manager = detectPackageManager(root);
+    // Only offered when the config names no output yet.
+    const codegen = existing?.codegen?.typescript || existing?.codegen?.python ? undefined : detectCodegen(root);
+    const codegenFile = codegen?.typescript ?? codegen?.python;
     console.log(`\nEnvironments: ${environments.join(", ")}\nThis will:`);
     if (!existing) console.log(`  - create ${CONFIG_FILE}`);
     else if (existing.projectId !== projectId) console.log(`  - set projectId to ${projectId} in ${CONFIG_FILE}`);
     if (needsEnv) console.log("  - save the URL and key to .env");
     console.log(`  - add to .gitignore (if missing): ${IGNORE_ENTRIES.join(", ")}`);
+    if (codegenFile) console.log(`  - generate flag constants in ${codegenFile}`);
     if (!(await q.confirm("Continue?"))) return console.log("Nothing changed.");
 
     // Ignore .env before writing a key into it.
@@ -118,11 +125,16 @@ async function runInit(root: string): Promise<void> {
       const added = addEnvValues(root, { FLAGSMITH_API_URL: url, FLAGSMITH_ADMIN_KEY: key });
       if (added.length) console.log(`${pc.green("✔")} .env: added ${added.join(", ")}`);
     }
-    if (writeProjectConfig(root, buildProjectConfig({ apiUrl: url, projectId, environments }))) {
+    if (writeProjectConfig(root, buildProjectConfig({ apiUrl: url, projectId, environments, codegen }))) {
       console.log(`${pc.green("✔")} created ${CONFIG_FILE}`);
     } else if (existing && existing.projectId !== projectId) {
       setConfigProjectId(root, projectId);
       console.log(`${pc.green("✔")} projectId set to ${projectId}`);
+    }
+
+    if (existing && codegen) {
+      setConfigCodegen(root, codegen);
+      console.log(`${pc.green("✔")} codegen output set to ${codegenFile}`);
     }
 
     const cli = resolve(process.argv[1] ?? "");
@@ -160,6 +172,13 @@ async function runInit(root: string): Promise<void> {
           }
         }
       }
+    }
+    if (codegenFile) {
+      // After any new flags, so they are included.
+      const latest = await fetchSnapshot(client, projectId);
+      const keys = latest.flags.map((f) => f.name);
+      runCodegen(ws, latest, await scanWorkspace(ws.root, ws.config, keys));
+      console.log(`${pc.green("✔")} generated ${codegenFile}`);
     }
     console.log(`\n${pc.green("Done.")} Next: devkit check`);
   } finally {

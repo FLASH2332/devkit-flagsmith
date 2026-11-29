@@ -39,12 +39,23 @@ type Target = string | { flag?: { name: string }; env?: string } | undefined;
 const keyOf = (t: Target) => (typeof t === "string" ? t : t?.flag?.name);
 
 async function regenerate(store: FlagStore, quiet = false): Promise<void> {
-  if (!store.ws?.config.codegen.typescript && !store.ws?.config.codegen.python) return;
+  if (!store.ws) return;
+  if (!store.ws.config.codegen.typescript && !store.ws.config.codegen.python) {
+    if (quiet) return;
+    const pick = await vscode.window.showInformationMessage(
+      'No output file for flag types. Run project setup to add one, or set codegen.typescript (or codegen.python) in .flagsmith-devkit.json.',
+      "Run setup",
+      "Open config",
+    );
+    if (pick === "Run setup") await vscode.commands.executeCommand("flagsmithDevkit.setupProject");
+    if (pick === "Open config") await vscode.window.showTextDocument(vscode.Uri.file(`${store.ws.root}/.flagsmith-devkit.json`));
+    return;
+  }
   const summary = runCodegen(store.ws, store.snapshot!, store.refs);
   const written = summary.results.filter((r) => r.status === "written").map((r) => r.file);
-  if (!quiet || written.length) {
-    void vscode.window.setStatusBarMessage(`$(check) Flagsmith types: ${written.length ? `updated ${written.join(", ")}` : "up to date"}`, 4000);
-  }
+  const message = `Flagsmith types: ${written.length ? `updated ${written.join(", ")}` : "already up to date"}`;
+  if (!quiet) void vscode.window.showInformationMessage(message);
+  else if (written.length) void vscode.window.setStatusBarMessage(`$(check) ${message}`, 4000);
 }
 
 export function registerCommands(store: FlagStore): vscode.Disposable {
@@ -198,7 +209,7 @@ export function registerCommands(store: FlagStore): vscode.Disposable {
       const name = await vscode.window.showInputBox({
         title: "New experiment (1/4): name",
         prompt: "Experiment name",
-        placeHolder: "checkout_copy_test",
+        placeHolder: "my_experiment",
         validateInput: (v) =>
           !/^[A-Za-z0-9_-]+$/.test(v) ? "Letters, digits, _ and - only" : existing.includes(v) ? "An experiment with this name already exists" : null,
       });
@@ -220,7 +231,7 @@ export function registerCommands(store: FlagStore): vscode.Disposable {
       if (!picks) return;
       const flags = picks.filter((p) => p.key).map((p) => p.key);
       if (picks.some((p) => p.label === NEW)) {
-        const extra = await vscode.window.showInputBox({ title: "New flag keys", prompt: "Comma-separated, e.g. checkout_copy" });
+        const extra = await vscode.window.showInputBox({ title: "New flag keys", prompt: "Comma-separated, e.g. my_flag, my_other_flag" });
         if (extra === undefined) return;
         flags.push(...extra.split(",").map((s) => s.trim()).filter(Boolean));
       }
