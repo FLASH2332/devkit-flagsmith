@@ -34,3 +34,9 @@ The **Flagsmith DevKit** icon in the activity bar holds **Actions** (every comma
 which runs `devkit init` in a terminal and asks before changing anything. Reports (checks, health, stale, environment differences, risk review, experiments,
 metric suggestions, agent changes) open in a panel. Terminal commands need
 `node` on PATH.
+
+- **Fix flag typos** replaces a mistyped key everywhere after you confirm (also a quick fix).
+- **Set up GitHub workflow** previews the workflow, signs in to GitHub and, only when you confirm,
+  opens a pull request or commits it. You add the secrets on GitHub.
+- **Remove DevKit from this project** (`devkit reset`) lists what it will delete or edit and asks first.
+- **Stop** and **Reset local Flagsmith** manage the DevKit repository's Docker setup.

@@ -32,6 +32,15 @@ export function registerTerminalCommands(context: vscode.ExtensionContext, store
     t.sendText(`node "${context.asAbsolutePath("dist/cli.js")}" -C "${root}" ${args}`);
   };
 
+  /** docker compose for the DevKit repository's local Flagsmith. */
+  const compose = async (args: string) => {
+    const [file] = await vscode.workspace.findFiles("**/infra/flagsmith/docker-compose.yml", "**/node_modules/**", 1);
+    if (!file) return void vscode.window.showInformationMessage("Open the DevKit repository to manage its local Flagsmith.");
+    const t = terminal(dirname(file.fsPath));
+    t.show();
+    t.sendText(`docker compose -f "${file.fsPath}" ${args}`);
+  };
+
   const reg = (id: string, fn: (arg?: { flag?: { name: string } }) => unknown) =>
     vscode.commands.registerCommand(`flagsmithDevkit.${id}`, async (arg?: { flag?: { name: string } }) => {
       try {
@@ -44,7 +53,7 @@ export function registerTerminalCommands(context: vscode.ExtensionContext, store
   const simple: Record<string, string> = {
     setupProject: "init",
     syncExperiments: "experiments sync",
-    setupWorkflow: "workflow",
+    resetProject: "reset",
   };
 
   return vscode.Disposable.from(
@@ -110,13 +119,15 @@ export function registerTerminalCommands(context: vscode.ExtensionContext, store
       await vscode.window.showTextDocument(uri);
     }),
 
-    reg("demoSetup", async () => {
-      const [script] = await vscode.workspace.findFiles("**/scripts/setup.mjs", "**/node_modules/**", 1);
-      if (!script) return vscode.window.showInformationMessage("Open the DevKit repository to run the demo setup.");
-      const root = dirname(dirname(script.fsPath));
-      const t = terminal(root);
-      t.show();
-      t.sendText(`node "${script.fsPath}"`);
+    reg("stopFlagsmith", () => compose("down")),
+
+    reg("resetFlagsmith", async () => {
+      const ok = await vscode.window.showWarningMessage(
+        "Delete the local Flagsmith database? Every project and flag in it is lost.",
+        { modal: true },
+        "Delete data",
+      );
+      if (ok === "Delete data") await compose("down -v");
     }),
 
     reg("openSettings", () => vscode.commands.executeCommand("workbench.action.openSettings", "flagsmithDevkit")),

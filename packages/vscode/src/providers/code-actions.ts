@@ -30,6 +30,13 @@ export function registerCodeActions(store: FlagStore): vscode.Disposable {
             actions.push(fix);
           }
 
+          if (suggestKeys(ref.key, known).length) {
+            const all = new vscode.CodeAction(`Fix every use of "${ref.key}"…`, vscode.CodeActionKind.QuickFix);
+            all.command = { command: "flagsmithDevkit.fixTypos", title: "Fix typo everywhere", arguments: [ref.key] };
+            all.diagnostics = diag;
+            actions.push(all);
+          }
+
           const create = new vscode.CodeAction(`Create "${ref.key}" in Flagsmith (off) and regenerate types`, vscode.CodeActionKind.QuickFix);
           create.command = { command: "flagsmithDevkit.createFlag", title: "Create flag", arguments: [ref.key] };
           create.diagnostics = diag;

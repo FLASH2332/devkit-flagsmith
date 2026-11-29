@@ -20,6 +20,7 @@ const GROUPS: { label: string; icon: string; actions: Action[] }[] = [
       { label: "Stale flags", command: "stale", icon: "history" },
       { label: "Compare environments", command: "diffEnvironments", icon: "diff" },
       { label: "Review my changes for risk", command: "reviewChanges", icon: "shield" },
+      { label: "Fix flag typos", command: "fixTypos", icon: "wand" },
     ],
   },
   {
@@ -62,7 +63,9 @@ const GROUPS: { label: string; icon: string; actions: Action[] }[] = [
       { label: "Configure a model", command: "configureModel", icon: "settings" },
       { label: "Add MCP for other agents", command: "writeMcpConfig", icon: "plug" },
       { label: "Set up GitHub workflow", command: "setupWorkflow", icon: "github-action" },
-      { label: "Start the DevKit demo", command: "demoSetup", icon: "play" },
+      { label: "Stop local Flagsmith", command: "stopFlagsmith", icon: "debug-stop" },
+      { label: "Reset local Flagsmith data", command: "resetFlagsmith", icon: "database" },
+      { label: "Remove DevKit from this project", command: "resetProject", icon: "trash" },
       { label: "Extension settings", command: "openSettings", icon: "settings-gear" },
     ],
   },

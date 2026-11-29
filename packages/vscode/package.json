@@ -227,16 +227,34 @@
         "icon": "$(github-action)"
       },
       {
-        "command": "flagsmithDevkit.demoSetup",
-        "title": "Start the DevKit demo",
-        "category": "Flagsmith",
-        "icon": "$(play)"
-      },
-      {
         "command": "flagsmithDevkit.openSettings",
         "title": "Extension settings",
         "category": "Flagsmith",
         "icon": "$(settings-gear)"
+      },
+      {
+        "command": "flagsmithDevkit.fixTypos",
+        "title": "Fix flag typos",
+        "category": "Flagsmith",
+        "icon": "$(wand)"
+      },
+      {
+        "command": "flagsmithDevkit.stopFlagsmith",
+        "title": "Stop local Flagsmith",
+        "category": "Flagsmith",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "flagsmithDevkit.resetFlagsmith",
+        "title": "Reset local Flagsmith data",
+        "category": "Flagsmith",
+        "icon": "$(database)"
+      },
+      {
+        "command": "flagsmithDevkit.resetProject",
+        "title": "Remove DevKit from this project",
+        "category": "Flagsmith",
+        "icon": "$(trash)"
       }
     ],
     "views": {
@@ -378,7 +396,7 @@
     "viewsWelcome": [
       {
         "view": "flagsmithDevkit.actions",
-        "contents": "This project is not set up for Flagsmith DevKit. Setup shows what it will change and asks first.\n[Set up this project](command:flagsmithDevkit.setupProject)\n[Start the DevKit demo](command:flagsmithDevkit.demoSetup)"
+        "contents": "This project is not set up for Flagsmith DevKit. Setup shows what it will change and asks first.\n[Set up this project](command:flagsmithDevkit.setupProject)"
       },
       {
         "view": "flagsmithDevkit.plans",

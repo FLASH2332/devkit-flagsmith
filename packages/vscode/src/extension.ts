@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { registerAgent } from "./agent/index.js";
 import { offerMcpConfig } from "./agent/mcp.js";
 import { registerCommands } from "./commands/index.js";
+import { registerProjectCommands } from "./commands/project.js";
 import { registerTerminalCommands } from "./commands/terminal.js";
 import { registerCodeActions } from "./providers/code-actions.js";
 import { registerCodeLens } from "./providers/codelens.js";
@@ -20,6 +21,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(
     store,
     registerCommands(store),
+    registerProjectCommands(store),
     registerTerminalCommands(context, store),
     vscode.window.registerTreeDataProvider("flagsmithDevkit.actions", new ActionsTree(store)),
     registerDiagnostics(store),
@@ -54,6 +56,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     localWatcher,
     configWatcher.onDidChange(reload),
     configWatcher.onDidCreate(reload),
+    configWatcher.onDidDelete(reload),
     localWatcher.onDidChange(reloadLocal),
     localWatcher.onDidCreate(reloadLocal),
     localWatcher.onDidDelete(reloadLocal),

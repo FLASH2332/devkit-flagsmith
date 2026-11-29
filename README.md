@@ -43,7 +43,9 @@ in the same sidebar and in the command palette. The extension's terminal command
 
 - Flag keys declared in enums or constant objects (`Feature.DOCUMENTS_REPLACE_FILE`) are resolved
   to their string value.
-- **Set up GitHub workflow** (or `devkit workflow`) writes a workflow that uses this repo's action.
+- **Set up GitHub workflow** previews a workflow that uses this repo's action and can push it after
+  GitHub sign-in (`devkit workflow` only writes the file).
+- `devkit reset` removes DevKit from a project after showing what it will change.
 
 ## Quick start (about 3 minutes)
 

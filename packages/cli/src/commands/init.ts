@@ -7,19 +7,23 @@ import {
   addEnvValues,
   addGitignoreEntries,
   addPackageScript,
+  applyReset,
   buildProjectConfig,
   CONFIG_FILE,
   createFlag,
   detectPackageManager,
   fetchSnapshot,
   findUp,
+  findTypos,
   FlagsmithClient,
+  INIT_DESCRIPTION,
   gitRoot,
   IGNORE_ENTRIES,
   listEnvironments,
   loadDotEnv,
   loadWorkspace,
   missingFlagKeys,
+  planReset,
   runScriptCommand,
   scanWorkspace,
   setConfigProjectId,
@@ -135,15 +139,21 @@ async function runInit(root: string): Promise<void> {
     const ws = loadWorkspace(root);
     const snapshot = await fetchSnapshot(client, projectId);
     const names = snapshot.flags.map((f) => f.name);
-    const missing = missingFlagKeys(await scanWorkspace(ws.root, ws.config, names), names);
-    if (!missing.length) console.log(`${pc.green("✔")} every flag the code uses exists in Flagsmith.`);
-    else {
+    const unknown = missingFlagKeys(await scanWorkspace(ws.root, ws.config, names), names);
+    // Likely typos are never created: the code should be fixed instead.
+    const typos = new Map(findTypos(snapshot.flags, unknown.map((m) => m.key)).map((t) => [t.key, t.suggestions[0]!]));
+    for (const m of unknown.filter((m) => typos.has(m.key))) {
+      console.log(pc.yellow(`Possible typo, not created: "${m.key}" (${m.file}:${m.line}). Did you mean "${typos.get(m.key)}"?`));
+    }
+    const missing = unknown.filter((m) => !typos.has(m.key));
+    if (!unknown.length) console.log(`${pc.green("✔")} every flag the code uses exists in Flagsmith.`);
+    else if (missing.length) {
       console.log(`\nUsed in code but missing from Flagsmith (check for false positives):`);
       for (const m of missing) console.log(`  ${m.key}  ${pc.gray(`${m.file}:${m.line}${m.count > 1 ? ` (+${m.count - 1} more)` : ""}`)}`);
       if (await q.confirm(`Create these ${missing.length} flag(s) in project ${projectId}, off everywhere?`)) {
         for (const m of missing) {
           try {
-            await createFlag(client, projectId, m.key, "Created by devkit init");
+            await createFlag(client, projectId, m.key, INIT_DESCRIPTION);
             console.log(`${pc.green("✔")} ${m.key}`);
           } catch (err) {
             console.log(`${pc.red("✗")} ${m.key}: ${(err as Error).message}`);
@@ -166,6 +176,28 @@ export function registerInit(program: Command) {
     .action(async () => {
       try {
         await runInit(root());
+      } catch (err) {
+        fail((err as Error).message);
+      }
+    });
+
+  program
+    .command("reset")
+    .description("Remove DevKit from this project: config, generated files and added lines (asks first)")
+    .action(async () => {
+      if (!process.stdin.isTTY || !process.stdout.isTTY) fail("devkit reset asks before deleting: run it in an interactive terminal.");
+      try {
+        const dir = root();
+        const steps = planReset(dir);
+        console.log(pc.bold(`In ${dir} this will:`));
+        for (const s of steps) console.log(`  ${s.action === "delete" ? pc.red("delete") : pc.yellow("edit  ")} ${s.file}  ${pc.gray(s.detail)}`);
+        console.log(pc.gray("Flags in Flagsmith are not touched."));
+        const q = prompts();
+        const ok = await q.confirm("Continue?");
+        q.close();
+        if (!ok) return console.log("Nothing changed.");
+        applyReset(dir, steps);
+        console.log(pc.green("✔ DevKit removed from this project."));
       } catch (err) {
         fail((err as Error).message);
       }
