@@ -4,7 +4,7 @@ Flagsmith flags inside the editor, for self-hosted Flagsmith.
 
 - **Hover** a flag key to see its state, value, segment overrides and last change in every environment. You can toggle it, override it locally, or open it in Flagsmith from the hover.
 - **CodeLens** above each flag check shows the rollout state per environment. Click it to toggle the flag in the current environment.
-- **Squiggles** mark unknown keys, and a **quick fix** offers "did you mean `new_checkout`?" or creates the flag in Flagsmith and regenerates types.
+- **Squiggles** mark unknown keys, and a **quick fix** offers "did you mean `my_flag`?" or creates the flag in Flagsmith and regenerates types.
 - A **hint** marks stale or dead flags, and a **warning** marks dependency violations from `flags.deps.yaml`.
 - **Key autocomplete** works inside `isFeatureEnabled("…")` and similar calls.
 - A **status bar environment switcher** changes which environment hovers, CodeLens and diagnostics use.
@@ -31,5 +31,15 @@ Logs go to the **Flagsmith DevKit Agent** output channel.
 
 The **Flagsmith DevKit** icon in the activity bar holds **Actions** (every command), **Flags** and
 **Pending changes**. In a project without `.flagsmith-devkit.json` it shows **Set up this project**,
-which runs `devkit init` in a terminal and asks before changing anything. Terminal commands need
+which runs `devkit init` in a terminal and asks before changing anything. Reports (checks, health, stale, environment differences, risk review, experiments,
+metric suggestions, agent changes) open in a panel. Terminal commands need
 `node` on PATH.
+
+- The MCP offer can also add **Flagsmith's official MCP server** (hosted for Flagsmith Cloud, a
+  local container for self-hosted). It changes flags directly, without DevKit's approval step.
+
+- **Fix flag typos** replaces a mistyped key everywhere after you confirm (also a quick fix).
+- **Set up GitHub workflow** previews the workflow, signs in to GitHub and, only when you confirm,
+  opens a pull request or commits it. You add the secrets on GitHub.
+- **Remove DevKit from this project** (`devkit reset`) lists what it will delete or edit and asks first.
+- **Stop** and **Reset local Flagsmith** manage the DevKit repository's Docker setup.

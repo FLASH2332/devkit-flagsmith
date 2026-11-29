@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { selectNewIssues, planWithAgentPrompt } from "../../src/agent/issues.js";
-import { mergeMcpConfig } from "../../src/agent/mcp-config.js";
+import { mergeMcpConfig, mergeOfficialMcpConfig, officialStartCommand } from "../../src/agent/mcp-config.js";
 
 describe("mergeMcpConfig", () => {
   it("creates a Claude Code / Cursor config", () => {
@@ -25,6 +25,24 @@ describe("mergeMcpConfig", () => {
   it("refuses to overwrite a file that is not a JSON object", () => {
     expect(() => mergeMcpConfig("[1]", "claude", "x", "y")).toThrow(/not a JSON object/);
     expect(() => mergeMcpConfig("{ // comment\n}", "claude", "x", "y")).toThrow();
+  });
+});
+
+describe("Flagsmith's official server", () => {
+  it("uses the hosted server for Flagsmith Cloud, with no key", () => {
+    const config = JSON.parse(mergeOfficialMcpConfig(undefined, "claude", "https://api.flagsmith.com/api/v1"));
+    expect(config.mcpServers.flagsmith).toEqual({ type: "http", url: "https://mcp.flagsmith.com" });
+  });
+
+  it("uses a local container for self-hosted and keeps an existing entry", () => {
+    const local = "http://localhost:8000/api/v1";
+    const config = JSON.parse(mergeOfficialMcpConfig('{"mcpServers":{"a":{}}}', "claude", local));
+    expect(config.mcpServers.flagsmith.url).toBe("http://localhost:8001/mcp");
+    expect(config.mcpServers.flagsmith.headers.Authorization).toContain("${FLAGSMITH_ADMIN_KEY");
+    expect(Object.keys(config.mcpServers)).toEqual(["a", "flagsmith"]);
+    const mine = '{"mcpServers":{"flagsmith":{"url":"mine"}}}';
+    expect(JSON.parse(mergeOfficialMcpConfig(mine, "claude", local)).mcpServers.flagsmith.url).toBe("mine");
+    expect(officialStartCommand(local)).toContain("FLAGSMITH_API_URL=http://host.docker.internal:8000 ");
   });
 });
 

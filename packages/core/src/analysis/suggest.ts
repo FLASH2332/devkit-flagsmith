@@ -23,3 +23,37 @@ export function suggestKeys(key: string, known: Iterable<string>, max = 3): stri
     .slice(0, max)
     .map(({ k }) => k);
 }
+
+/** Description `devkit init` gives the flags it creates. */
+export const INIT_DESCRIPTION = "Created by devkit init";
+const NEAR = 2;
+
+export interface Typo {
+  key: string;
+  suggestions: string[];
+  /** The mistyped key also exists in Flagsmith, because init created it. */
+  exists: boolean;
+}
+
+/**
+ * Keys used in code that look mistyped: missing from Flagsmith, or created by `devkit init`,
+ * still off everywhere and within two edits of a flag someone else made.
+ */
+export function findTypos(
+  flags: { name: string; description?: string | null; states: Record<string, { enabled: boolean }> }[],
+  usedKeys: Iterable<string>,
+): Typo[] {
+  const byName = new Map(flags.map((f) => [f.name, f]));
+  const fromInit = (name: string) => byName.get(name)?.description === INIT_DESCRIPTION;
+  const handMade = flags.map((f) => f.name).filter((n) => !fromInit(n));
+  return [...new Set(usedKeys)].flatMap((key): Typo[] => {
+    const flag = byName.get(key);
+    if (!flag) {
+      const suggestions = suggestKeys(key, byName.keys());
+      return suggestions.length ? [{ key, suggestions, exists: false }] : [];
+    }
+    if (!fromInit(key) || Object.values(flag.states).some((s) => s.enabled)) return [];
+    const suggestions = suggestKeys(key, handMade).filter((n) => editDistance(key.toLowerCase(), n.toLowerCase()) <= NEAR);
+    return suggestions.length ? [{ key, suggestions, exists: true }] : [];
+  });
+}

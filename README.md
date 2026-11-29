@@ -60,7 +60,6 @@ All of them use [`packages/core`](packages/core): one Flagsmith Admin API client
 
 ## Screenshots
 
-<!-- TODO(media): the four files below, ~1200 px wide -->
 | Flag state on hover | PR check comment |
 |---|---|
 | <img src="docs/media/vscode-hover.png" alt="VS Code hover showing a flag's state in each environment" width="440"> | <img src="docs/media/pr-comment.png" alt="DevKit sticky comment on a pull request" width="440"> |
@@ -370,7 +369,6 @@ pnpm --filter flagsmith-devkit test:e2e "C:/path/to/Code.exe"   # extension end-
 
 ## Team
 
-<!-- TODO: fill in the team -->
 | Name | GitHub |
 |---|---|
 | Ashwin V A | [Github](https://github.com/WinterSun23) |

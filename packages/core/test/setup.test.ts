@@ -8,6 +8,7 @@ import {
   addGitignoreEntries,
   addPackageScript,
   buildProjectConfig,
+  detectCodegen,
   DevkitConfigSchema,
   missingFlagKeys,
   parseFlagMembers,
@@ -63,6 +64,17 @@ describe("project setup", () => {
     expect(config.protectedEnvironments).toEqual(["Production"]);
     const ws = { config: { ...config, protectedEnvironments: ["production"] } } as Workspace;
     expect(planTouchesProtected(ws, { actions: [{ type: "toggle", flag: "a", environment: "Production", enabled: true }] })).toEqual(["Production"]);
+  });
+
+  it("picks a codegen output without overwriting a hand-written file", () => {
+    const root = dir();
+    expect(detectCodegen(root)).toBeUndefined();
+    writeFileSync(join(root, "requirements.txt"), "");
+    expect(detectCodegen(root)).toEqual({ python: "flags_generated.py" });
+    writeFileSync(join(root, "tsconfig.json"), "{}");
+    expect(detectCodegen(root)).toEqual({ typescript: "flags.generated.ts" });
+    writeFileSync(join(root, "flags.generated.ts"), "// mine");
+    expect(detectCodegen(root)).toBeUndefined();
   });
 
   it("lists missing flags once", () => {

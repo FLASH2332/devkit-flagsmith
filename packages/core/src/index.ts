@@ -59,7 +59,7 @@ export {
 
 export { runChecks, type CheckOptions, type CheckReport } from "./checks.js";
 
-export { editDistance, suggestKeys } from "./analysis/suggest.js";
+export { editDistance, findTypos, INIT_DESCRIPTION, suggestKeys, type Typo } from "./analysis/suggest.js";
 export { runCodegen, type CodegenResult, type CodegenSummary } from "./codegen/write.js";
 export { checkExpiry, type ExpiryOptions } from "./analysis/expiry.js";
 export { guardRunningExperiments, type GuardInput } from "./analysis/experiment-guard.js";
@@ -69,6 +69,7 @@ export { gitChangedFiles, gitFileAtBase, gitRoot } from "./git/git.js";
 // --- Project setup ---
 export * from "./setup/project.js";
 export * from "./setup/workflow.js";
+export * from "./setup/reset.js";
 
 // --- Agent (Track 2) ---
 export * from "./plans/types.js";

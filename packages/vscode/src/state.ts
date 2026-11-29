@@ -56,7 +56,17 @@ export class FlagStore implements vscode.Disposable {
   /** Find .flagsmith-devkit.json in the workspace and load it. */
   async init(): Promise<boolean> {
     const [configUri] = await vscode.workspace.findFiles("**/.flagsmith-devkit.json", "**/node_modules/**", 1);
-    if (!configUri) return false;
+    if (!configUri) {
+      // The config was removed (for example by `devkit reset`): forget the old project.
+      clearInterval(this.timer);
+      this.ws = this.client = this.snapshot = this.error = undefined;
+      this.refs = [];
+      this.local = {};
+      this.health.clear();
+      this.meta.clear();
+      this.emitter.fire();
+      return false;
+    }
     try {
       this.ws = loadWorkspace(dirname(configUri.fsPath));
       this.client = createClient(this.ws);

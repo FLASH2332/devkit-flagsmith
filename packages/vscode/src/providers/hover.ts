@@ -1,9 +1,13 @@
 import * as vscode from "vscode";
-import { dashboardFlagUrl, suggestKeys } from "@flagsmith-devkit/core";
+import { dashboardFlagUrl, findTypos, suggestKeys } from "@flagsmith-devkit/core";
 import { ago, daysUntil, type FlagStore } from "../state.js";
 
 export const cmdLink = (command: string, args: unknown[]) =>
   `command:${command}?${encodeURIComponent(JSON.stringify(args))}`;
+
+/** One "change to X" link per close match; the command confirms before editing. */
+const typoLinks = (key: string, suggestions: string[]) =>
+  suggestions.map((to) => `[$(wand) Change to ${to} everywhere](${cmdLink("flagsmithDevkit.fixTypos", [key, to])})`).join(" · ");
 
 /** Feature 4: hover a flag key to see its state in every environment, with quick actions. */
 export function registerHover(store: FlagStore): vscode.Disposable {
@@ -19,7 +23,10 @@ export function registerHover(store: FlagStore): vscode.Disposable {
       if (!flag) {
         md.appendMarkdown(`**$(error) \`${ref.key}\` is not a Flagsmith flag**\n\n`);
         const suggestions = suggestKeys(ref.key, store.keys());
-        if (suggestions.length) md.appendMarkdown(`Did you mean ${suggestions.map((s) => `\`${s}\``).join(", ")}?\n\n`);
+        if (suggestions.length) {
+          md.appendMarkdown(`Possible typo. Did you mean ${suggestions.map((s) => `\`${s}\``).join(" or ")}?\n\n`);
+          if (ref.kind === "call") md.appendMarkdown(`${typoLinks(ref.key, suggestions)}\n\n`);
+        } else md.appendMarkdown("No flag has a similar name.\n\n");
         md.appendMarkdown(`[$(add) Create \`${ref.key}\` in Flagsmith](${cmdLink("flagsmithDevkit.createFlag", [ref.key])})`);
         return new vscode.Hover(md, store.refRange(ref));
       }
@@ -38,6 +45,13 @@ export function registerHover(store: FlagStore): vscode.Disposable {
         const rollout = s.rolloutPercent === null ? "targeted" : `${s.rolloutPercent}%`;
         const value = s.value === null || s.value === "" ? "" : `\`${String(s.value)}\``;
         md.appendMarkdown(`| ${env}${current} | ${state} | ${rollout} | ${value} | ${s.segments.join(", ")} | ${ago(s.updatedAt)} |\n`);
+      }
+
+      const [typo] = ref.kind === "call" ? findTypos(store.snapshot.flags, [flag.name]) : [];
+      if (typo) {
+        md.appendMarkdown(
+          `\n$(warning) **Possible typo.** \`devkit init\` created this flag and it is off everywhere.\n\n${typoLinks(flag.name, typo.suggestions)}\n`,
+        );
       }
 
       const local = store.local[flag.name];

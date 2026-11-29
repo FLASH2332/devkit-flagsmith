@@ -3,7 +3,15 @@ import { dirname, join } from "node:path";
 import * as vscode from "vscode";
 import { addGitignoreEntries } from "@flagsmith-devkit/core";
 import type { FlagStore } from "../state.js";
-import { MCP_SERVER_NAME, MCP_TARGETS, mergeMcpConfig, type McpConfigTarget } from "./mcp-config.js";
+import {
+  isFlagsmithCloud,
+  MCP_SERVER_NAME,
+  MCP_TARGETS,
+  mergeMcpConfig,
+  mergeOfficialMcpConfig,
+  officialStartCommand,
+  type McpConfigTarget,
+} from "./mcp-config.js";
 
 const ASKED_KEY = "flagsmithDevkit.mcpOffered";
 
@@ -18,6 +26,21 @@ function stableServerPath(context: vscode.ExtensionContext): string {
   } catch {
     return bundled;
   }
+}
+
+const OFFICIAL_WARNING = "Flagsmith's server changes flags directly, without DevKit's approval step.";
+
+/** What the agent still needs before Flagsmith's own server answers. */
+async function officialNextStep(apiUrl: string): Promise<void> {
+  if (isFlagsmithCloud(apiUrl)) {
+    void vscode.window.showInformationMessage("Flagsmith's server added. Sign in from your agent (Claude Code: /mcp).");
+    return;
+  }
+  const pick = await vscode.window.showInformationMessage(
+    "Flagsmith's server added. For self-hosted Flagsmith, start its container and set FLAGSMITH_ADMIN_KEY where the agent runs.",
+    "Copy start command",
+  );
+  if (pick) await vscode.env.clipboard.writeText(officialStartCommand(apiUrl));
 }
 
 const agentFolder = (root: string) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(root))?.uri.fsPath ?? root;
@@ -35,14 +58,19 @@ export async function offerMcpConfig(context: vscode.ExtensionContext, store: Fl
   if (current?.includes(MCP_SERVER_NAME) || context.workspaceState.get(ASKED_KEY)) return;
   await context.workspaceState.update(ASKED_KEY, true);
   const pick = await vscode.window.showInformationMessage(
-    "Add the Flagsmith DevKit MCP server to .mcp.json so Claude Code and Cursor can use it? (VS Code's agent already has it.)",
-    "Add",
+    `Add MCP servers to .mcp.json for Claude Code and Cursor? (VS Code's agent already has DevKit's.) ${OFFICIAL_WARNING}`,
+    "Add DevKit",
+    "Add DevKit + Flagsmith's",
     "No",
   );
-  if (pick !== "Add") return;
+  if (!pick || pick === "No") return;
+  const official = pick !== "Add DevKit";
   addGitignoreEntries(dir, [MCP_TARGETS.claude.file]);
-  writeFileSync(file, mergeMcpConfig(current, "claude", serverPath, store.ws.root));
+  let text = mergeMcpConfig(current, "claude", serverPath, store.ws.root);
+  if (official) text = mergeOfficialMcpConfig(text, "claude", store.ws.apiUrl);
+  writeFileSync(file, text);
   void vscode.window.showInformationMessage("Added to .mcp.json (gitignored: it holds a path on this machine). Restart the agent to pick it up.");
+  if (official) await officialNextStep(store.ws.apiUrl);
 }
 
 /**
@@ -98,6 +126,11 @@ export async function writeMcpConfig(context: vscode.ExtensionContext, store: Fl
     { canPickMany: true, placeHolder: "Which agents should get the Flagsmith DevKit MCP server?" },
   );
   if (!picks?.length) return;
+  const also = await vscode.window.showQuickPick(["DevKit only", "DevKit and Flagsmith's official server"], {
+    placeHolder: OFFICIAL_WARNING,
+  });
+  if (!also) return;
+  const official = also !== "DevKit only";
   const serverPath = stableServerPath(context);
   const written: string[] = [];
   for (const { target } of picks) {
@@ -108,6 +141,7 @@ export async function writeMcpConfig(context: vscode.ExtensionContext, store: Fl
     } catch (err) {
       throw new Error(`${MCP_TARGETS[target].file}: ${(err as Error).message}; fix or remove it and try again.`);
     }
+    if (official) text = mergeOfficialMcpConfig(text, target, store.ws.apiUrl);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
     written.push(MCP_TARGETS[target].file);
@@ -117,4 +151,5 @@ export async function writeMcpConfig(context: vscode.ExtensionContext, store: Fl
     "Open",
   );
   if (open) await vscode.window.showTextDocument(vscode.Uri.file(join(dir, written[0]!)));
+  if (official) await officialNextStep(store.ws.apiUrl);
 }

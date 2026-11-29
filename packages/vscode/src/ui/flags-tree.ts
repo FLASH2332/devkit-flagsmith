@@ -9,11 +9,11 @@ type Node =
   | { kind: "ref"; ref: FlagRef }
   | { kind: "dep"; label: string; ok: boolean };
 
-const VERDICT_ICON: Record<string, vscode.ThemeIcon> = {
-  active: new vscode.ThemeIcon("flag", new vscode.ThemeColor("charts.green")),
-  "stale-candidate": new vscode.ThemeIcon("flag", new vscode.ThemeColor("charts.yellow")),
-  unused: new vscode.ThemeIcon("flag", new vscode.ThemeColor("charts.yellow")),
-  dead: new vscode.ThemeIcon("flag", new vscode.ThemeColor("charts.red")),
+const VERDICT_COLOR: Record<string, vscode.ThemeColor> = {
+  active: new vscode.ThemeColor("charts.green"),
+  "stale-candidate": new vscode.ThemeColor("charts.yellow"),
+  unused: new vscode.ThemeColor("charts.yellow"),
+  dead: new vscode.ThemeColor("charts.red"),
 };
 
 /** Explorer view: every flag → environments, code references and dependencies. */
@@ -44,7 +44,8 @@ export class FlagsTree implements vscode.TreeDataProvider<Node> {
     const s = this.store;
     if (!node) return (s.snapshot?.flags ?? []).slice().sort((a, b) => a.name.localeCompare(b.name)).map((flag) => ({ kind: "flag", flag }));
     if (node.kind === "flag") {
-      const groups: Node[] = [{ kind: "group", flag: node.flag, group: "envs" }, { kind: "group", flag: node.flag, group: "refs" }];
+      const groups: Node[] = s.envNames.map((env) => ({ kind: "env", flag: node.flag, env }));
+      if (s.refs.some((r) => r.key === node.flag.name)) groups.push({ kind: "group", flag: node.flag, group: "refs" });
       if (this.depsOf(node.flag).length) groups.push({ kind: "group", flag: node.flag, group: "deps" });
       return groups;
     }
@@ -63,9 +64,10 @@ export class FlagsTree implements vscode.TreeDataProvider<Node> {
         const item = new vscode.TreeItem(node.flag.name, vscode.TreeItemCollapsibleState.Collapsed);
         const state = node.flag.states[s.env];
         const local = s.local[node.flag.name];
-        item.description = `${state ? (state.enabled ? "on" : "off") : "—"} in ${s.env}${local !== undefined ? ` · local ${JSON.stringify(local)}` : ""}`;
+        // The view's header names the environment, so rows only say what differs.
+        item.description = `${state ? (state.enabled ? "on" : "off") : "—"}${local !== undefined ? ` · local ${JSON.stringify(local)}` : ""}`;
         const health = s.health.get(node.flag.name);
-        item.iconPath = VERDICT_ICON[health?.verdict ?? "active"];
+        item.iconPath = new vscode.ThemeIcon(state?.enabled ? "circle-filled" : "circle-outline", VERDICT_COLOR[health?.verdict ?? "active"]);
         item.tooltip = `${node.flag.description || node.flag.name}\n${health ? `${health.verdict}: ${health.reason}` : ""}`;
         item.contextValue = "flag";
         return item;
@@ -81,8 +83,7 @@ export class FlagsTree implements vscode.TreeDataProvider<Node> {
         const item = new vscode.TreeItem(node.env);
         item.description = st ? `${st.enabled ? "on" : "off"}${st.value !== null && st.value !== "" ? ` (${String(st.value)})` : ""} · ${ago(st.updatedAt)}` : "—";
         item.iconPath = new vscode.ThemeIcon(st?.enabled ? "pass-filled" : "circle-slash");
-        item.command = { command: "flagsmithDevkit.toggleFlag", title: "Toggle", arguments: [node.flag.name, node.env] };
-        item.tooltip = `Click to toggle in ${node.env}`;
+        item.contextValue = "env";
         return item;
       }
       case "ref": {

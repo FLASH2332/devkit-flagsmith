@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { registerAgent } from "./agent/index.js";
 import { offerMcpConfig } from "./agent/mcp.js";
 import { registerCommands } from "./commands/index.js";
+import { registerProjectCommands } from "./commands/project.js";
 import { registerTerminalCommands } from "./commands/terminal.js";
 import { registerCodeActions } from "./providers/code-actions.js";
 import { registerCodeLens } from "./providers/codelens.js";
@@ -10,6 +11,7 @@ import { registerDiagnostics } from "./providers/diagnostics.js";
 import { registerHover } from "./providers/hover.js";
 import { FlagStore } from "./state.js";
 import { ActionsTree } from "./ui/actions-tree.js";
+import { registerReports } from "./ui/reports.js";
 import { FlagsTree } from "./ui/flags-tree.js";
 import { registerStatusBar } from "./ui/status-bar.js";
 
@@ -19,6 +21,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(
     store,
     registerCommands(store),
+    registerProjectCommands(store),
     registerTerminalCommands(context, store),
     vscode.window.registerTreeDataProvider("flagsmithDevkit.actions", new ActionsTree(store)),
     registerDiagnostics(store),
@@ -27,7 +30,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerCodeActions(store),
     registerCompletion(store),
     registerStatusBar(store),
-    vscode.window.registerTreeDataProvider("flagsmithDevkit.flags", new FlagsTree(store)),
+    flagsView(store),
+    registerReports(store),
   );
 
   // Flag Agent UI (MCP server, pending changes, feature requests) must never break activation.
@@ -52,6 +56,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     localWatcher,
     configWatcher.onDidChange(reload),
     configWatcher.onDidCreate(reload),
+    configWatcher.onDidDelete(reload),
     localWatcher.onDidChange(reloadLocal),
     localWatcher.onDidCreate(reloadLocal),
     localWatcher.onDidDelete(reloadLocal),
@@ -62,6 +67,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   await activate(store.init());
+}
+
+/** The flags view, with the selected environment in its header. */
+function flagsView(store: FlagStore): vscode.Disposable {
+  const view = vscode.window.createTreeView("flagsmithDevkit.flags", { treeDataProvider: new FlagsTree(store) });
+  const update = () => (view.description = store.ws ? store.env : undefined);
+  update();
+  return vscode.Disposable.from(view, store.onDidChange(update));
 }
 
 export function deactivate(): void {}
