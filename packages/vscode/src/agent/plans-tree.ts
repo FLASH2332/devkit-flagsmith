@@ -12,8 +12,13 @@ const ICON: Record<Plan["status"], vscode.ThemeIcon> = {
   failed: new vscode.ThemeIcon("error", new vscode.ThemeColor("errorForeground")),
 };
 
-/** Explorer view "Pending changes": agent plans waiting for approval, then the recently decided ones. */
-export class PlansTree implements vscode.TreeDataProvider<Plan> {
+/** Collapsed row holding decided plans, so the view shows what needs attention. */
+interface History {
+  history: Plan[];
+}
+
+/** View "Pending changes": agent plans waiting for approval, with decided ones under History. */
+export class PlansTree implements vscode.TreeDataProvider<Plan | History> {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
 
@@ -29,13 +34,21 @@ export class PlansTree implements vscode.TreeDataProvider<Plan> {
     return { pending, decided: all.filter((p) => !pending.includes(p)).slice(0, RECENT_DECIDED) };
   }
 
-  getChildren(node?: Plan): Plan[] {
-    if (node) return [];
+  getChildren(node?: Plan | History): (Plan | History)[] {
+    if (node) return "history" in node ? node.history : [];
     const { pending, decided } = this.plans();
-    return [...pending, ...decided];
+    return decided.length ? [...pending, { history: decided }] : pending;
   }
 
-  getTreeItem(plan: Plan): vscode.TreeItem {
+  getTreeItem(node: Plan | History): vscode.TreeItem {
+    if ("history" in node) {
+      const row = new vscode.TreeItem("History", vscode.TreeItemCollapsibleState.Collapsed);
+      row.id = "history";
+      row.description = String(node.history.length);
+      row.iconPath = new vscode.ThemeIcon("history");
+      return row;
+    }
+    const plan = node;
     const item = new vscode.TreeItem(plan.title, vscode.TreeItemCollapsibleState.None);
     item.id = plan.id;
     item.iconPath = ICON[plan.status] ?? ICON.failed;

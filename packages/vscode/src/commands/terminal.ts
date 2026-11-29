@@ -32,10 +32,10 @@ export function registerTerminalCommands(context: vscode.ExtensionContext, store
     t.sendText(`node "${context.asAbsolutePath("dist/cli.js")}" -C "${root}" ${args}`);
   };
 
-  const reg = (id: string, fn: () => unknown) =>
-    vscode.commands.registerCommand(`flagsmithDevkit.${id}`, async () => {
+  const reg = (id: string, fn: (arg?: { flag?: { name: string } }) => unknown) =>
+    vscode.commands.registerCommand(`flagsmithDevkit.${id}`, async (arg?: { flag?: { name: string } }) => {
       try {
-        await fn();
+        await fn(arg);
       } catch (err) {
         void vscode.window.showErrorMessage(`Flagsmith DevKit: ${(err as Error).message}`);
       }
@@ -43,16 +43,7 @@ export function registerTerminalCommands(context: vscode.ExtensionContext, store
 
   const simple: Record<string, string> = {
     setupProject: "init",
-    check: "-r check",
-    health: "-r health",
-    stale: "-r stale",
-    diffEnvironments: "-r diff",
-    collisions: "collisions",
-    reviewChanges: "review",
-    listExperiments: "experiments",
     syncExperiments: "experiments sync",
-    suggest: "suggest",
-    listPlans: "plan list",
     setupWorkflow: "workflow",
   };
 
@@ -69,9 +60,9 @@ export function registerTerminalCommands(context: vscode.ExtensionContext, store
       if (picked) await run(`watch --rule ${picked.label} --mode suggest`);
     }),
 
-    reg("deleteFlag", async () => {
-      const key = await vscode.window.showQuickPick(store.keys().filter((k) => SAFE.test(k)), { placeHolder: "Flag to delete" });
-      if (!key) return;
+    reg("deleteFlag", async (row) => {
+      const key = row?.flag?.name ?? (await vscode.window.showQuickPick(store.keys().filter((k) => SAFE.test(k)), { placeHolder: "Flag to delete" }));
+      if (!key || !SAFE.test(key)) return;
       const ok = await vscode.window.showWarningMessage(`Delete ${key} from Flagsmith in every environment?`, { modal: true }, "Delete");
       if (ok === "Delete") await run(`delete ${key}`);
     }),

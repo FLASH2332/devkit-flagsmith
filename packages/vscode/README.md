@@ -31,5 +31,6 @@ Logs go to the **Flagsmith DevKit Agent** output channel.
 
 The **Flagsmith DevKit** icon in the activity bar holds **Actions** (every command), **Flags** and
 **Pending changes**. In a project without `.flagsmith-devkit.json` it shows **Set up this project**,
-which runs `devkit init` in a terminal and asks before changing anything. Terminal commands need
+which runs `devkit init` in a terminal and asks before changing anything. Reports (checks, health, stale, environment differences, risk review, experiments,
+metric suggestions, agent changes) open in a panel. Terminal commands need
 `node` on PATH.

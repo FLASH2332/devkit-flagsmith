@@ -7,6 +7,9 @@ interface Action {
   icon: string;
 }
 
+/** Shown above the groups, so it is always one click away. */
+const DASHBOARD: Action = { label: "Open Flagsmith dashboard", command: "openInDashboard", icon: "link-external" };
+
 const GROUPS: { label: string; icon: string; actions: Action[] }[] = [
   {
     label: "Checks",
@@ -16,7 +19,6 @@ const GROUPS: { label: string; icon: string; actions: Action[] }[] = [
       { label: "Flag health", command: "health", icon: "pulse" },
       { label: "Stale flags", command: "stale", icon: "history" },
       { label: "Compare environments", command: "diffEnvironments", icon: "diff" },
-      { label: "Experiment collisions", command: "collisions", icon: "warning" },
       { label: "Review my changes for risk", command: "reviewChanges", icon: "shield" },
     ],
   },
@@ -26,13 +28,8 @@ const GROUPS: { label: string; icon: string; actions: Action[] }[] = [
     actions: [
       { label: "Search flags", command: "searchFlags", icon: "search" },
       { label: "Create flag", command: "createFlag", icon: "add" },
-      { label: "Toggle flag", command: "toggleFlag", icon: "sync" },
-      { label: "Delete flag", command: "deleteFlag", icon: "trash" },
-      { label: "Find usages", command: "findUsages", icon: "references" },
       { label: "Local overrides", command: "manageLocalOverrides", icon: "beaker" },
-      { label: "Switch environment", command: "switchEnvironment", icon: "server-environment" },
       { label: "Regenerate types", command: "regenerateTypes", icon: "symbol-constant" },
-      { label: "Open Flagsmith dashboard", command: "openInDashboard", icon: "link-external" },
     ],
   },
   {
@@ -42,7 +39,7 @@ const GROUPS: { label: string; icon: string; actions: Action[] }[] = [
       { label: "Create experiment", command: "createExperiment", icon: "rocket" },
       { label: "List experiments", command: "listExperiments", icon: "list-unordered" },
       { label: "Sync experiments", command: "syncExperiments", icon: "cloud-upload" },
-      { label: "Show experiment overlap", command: "showOverlap", icon: "table" },
+      { label: "Experiment overlap and collisions", command: "showOverlap", icon: "table" },
       { label: "Generate flag tests", command: "generateTests", icon: "beaker" },
       { label: "Suggest from metrics", command: "suggest", icon: "lightbulb" },
       { label: "Watch a metric", command: "watch", icon: "eye" },
@@ -52,7 +49,6 @@ const GROUPS: { label: string; icon: string; actions: Action[] }[] = [
     label: "Agent",
     icon: "hubot",
     actions: [
-      { label: "Review a proposed change", command: "reviewPlan", icon: "eye" },
       { label: "Approve in terminal", command: "approvePlanInTerminal", icon: "terminal" },
       { label: "Propose a feature (model)", command: "proposeFeature", icon: "sparkle" },
       { label: "Check GitHub feature requests", command: "checkFeatureRequests", icon: "github" },
@@ -84,13 +80,14 @@ export class ActionsTree implements vscode.TreeDataProvider<Node> {
   }
 
   getChildren(node?: Node): Node[] {
-    if (!node) return this.store.ws || this.store.error ? GROUPS : [];
+    if (!node) return this.store.ws || this.store.error ? [DASHBOARD, ...GROUPS] : [];
     return "actions" in node ? node.actions : [];
   }
 
   getTreeItem(node: Node): vscode.TreeItem {
     const group = "actions" in node;
-    const item = new vscode.TreeItem(node.label, group ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
+    const { Expanded, Collapsed, None } = vscode.TreeItemCollapsibleState;
+    const item = new vscode.TreeItem(node.label, !group ? None : node.label === "Checks" ? Expanded : Collapsed);
     item.iconPath = new vscode.ThemeIcon(node.icon);
     if (!group) item.command = { command: `flagsmithDevkit.${node.command}`, title: node.label };
     return item;

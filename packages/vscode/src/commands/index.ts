@@ -35,6 +35,9 @@ async function pickFlag(store: FlagStore, placeHolder: string): Promise<string |
   return picked?.key;
 }
 
+type Target = string | { flag?: { name: string }; env?: string } | undefined;
+const keyOf = (t: Target) => (typeof t === "string" ? t : t?.flag?.name);
+
 async function regenerate(store: FlagStore, quiet = false): Promise<void> {
   if (!store.ws?.config.codegen.typescript && !store.ws?.config.codegen.python) return;
   const summary = runCodegen(store.ws, store.snapshot!, store.refs);
@@ -69,8 +72,9 @@ export function registerCommands(store: FlagStore): vscode.Disposable {
     }),
 
     // Feature 4: toggle a flag in an environment.
-    reg("toggleFlag", async (key?: string, envName?: string) => {
-      key ??= await pickFlag(store, "Flag to toggle");
+    reg("toggleFlag", async (target?: Target, envName?: string) => {
+      if (typeof target === "object") envName ??= target.env;
+      const key = keyOf(target) ?? (await pickFlag(store, "Flag to toggle"));
       if (!key) return;
       const env = store.environment(envName ?? store.env);
       const flag = store.flag(key);
@@ -133,8 +137,8 @@ export function registerCommands(store: FlagStore): vscode.Disposable {
       }
     }),
 
-    reg("findUsages", async (key?: string) => {
-      key ??= await pickFlag(store, "Find usages of flag");
+    reg("findUsages", async (target?: Target) => {
+      const key = keyOf(target) ?? (await pickFlag(store, "Find usages of flag"));
       if (!key) return;
       const refs = store.refs.filter((r) => r.key === key);
       if (!refs.length) return vscode.window.showInformationMessage(`No code references to "${key}".`);
@@ -153,9 +157,9 @@ export function registerCommands(store: FlagStore): vscode.Disposable {
     }),
 
     // Feature N2: local overrides.
-    reg("setLocalOverride", async (key?: string, value?: string) => {
+    reg("setLocalOverride", async (target?: Target, value?: string) => {
       if (!store.ws) return;
-      key ??= await pickFlag(store, "Flag to override locally");
+      const key = keyOf(target) ?? (await pickFlag(store, "Flag to override locally"));
       if (!key) return;
       if (value === undefined) {
         const picked = await vscode.window.showQuickPick(["true", "false", "Custom value…"], { placeHolder: `Local value for ${key}` });
@@ -303,8 +307,9 @@ export function registerCommands(store: FlagStore): vscode.Disposable {
       await vscode.window.showTextDocument(vscode.Uri.file(`${store.ws.root}/${result.file}`));
     }),
 
-    reg("openInDashboard", async (key?: string) => {
+    reg("openInDashboard", async (target?: Target) => {
       if (!store.ws) return;
+      const key = keyOf(target);
       const flag = key ? store.flag(key) : undefined;
       await vscode.env.openExternal(vscode.Uri.parse(dashboardFlagUrl(store.ws, store.environment()?.apiKey, flag?.id)));
     }),

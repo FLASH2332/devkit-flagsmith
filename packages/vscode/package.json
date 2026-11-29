@@ -34,22 +34,26 @@
       {
         "command": "flagsmithDevkit.toggleFlag",
         "title": "Toggle flag",
-        "category": "Flagsmith"
+        "category": "Flagsmith",
+        "icon": "$(sync)"
       },
       {
         "command": "flagsmithDevkit.createFlag",
         "title": "Create flag",
-        "category": "Flagsmith"
+        "category": "Flagsmith",
+        "icon": "$(add)"
       },
       {
         "command": "flagsmithDevkit.searchFlags",
         "title": "Search flags",
-        "category": "Flagsmith"
+        "category": "Flagsmith",
+        "icon": "$(search)"
       },
       {
         "command": "flagsmithDevkit.findUsages",
         "title": "Find flag usages",
-        "category": "Flagsmith"
+        "category": "Flagsmith",
+        "icon": "$(references)"
       },
       {
         "command": "flagsmithDevkit.regenerateTypes",
@@ -69,7 +73,7 @@
       },
       {
         "command": "flagsmithDevkit.showOverlap",
-        "title": "Show experiment overlap",
+        "title": "Experiment overlap and collisions",
         "category": "Flagsmith",
         "icon": "$(table)"
       },
@@ -157,12 +161,6 @@
         "icon": "$(diff)"
       },
       {
-        "command": "flagsmithDevkit.collisions",
-        "title": "Experiment collisions",
-        "category": "Flagsmith",
-        "icon": "$(warning)"
-      },
-      {
         "command": "flagsmithDevkit.reviewChanges",
         "title": "Review changes for risk",
         "category": "Flagsmith",
@@ -244,45 +242,43 @@
     "views": {
       "flagsmithDevkit": [
         {
-          "id": "flagsmithDevkit.actions",
-          "name": "Actions"
-        },
-        {
           "id": "flagsmithDevkit.flags",
           "name": "Flags",
-          "when": "flagsmithDevkit.active"
+          "when": "flagsmithDevkit.active",
+          "initialSize": 5
         },
         {
           "id": "flagsmithDevkit.plans",
           "name": "Pending changes",
-          "when": "flagsmithDevkit.active"
+          "when": "flagsmithDevkit.active",
+          "initialSize": 2
+        },
+        {
+          "id": "flagsmithDevkit.actions",
+          "name": "Actions",
+          "initialSize": 3
         }
       ]
     },
     "menus": {
       "view/title": [
         {
-          "command": "flagsmithDevkit.createExperiment",
-          "when": "view == flagsmithDevkit.flags",
-          "group": "navigation@0"
-        },
-        {
-          "command": "flagsmithDevkit.refresh",
+          "command": "flagsmithDevkit.createFlag",
           "when": "view == flagsmithDevkit.flags",
           "group": "navigation@1"
         },
         {
-          "command": "flagsmithDevkit.switchEnvironment",
+          "command": "flagsmithDevkit.searchFlags",
           "when": "view == flagsmithDevkit.flags",
           "group": "navigation@2"
         },
         {
-          "command": "flagsmithDevkit.showOverlap",
+          "command": "flagsmithDevkit.switchEnvironment",
           "when": "view == flagsmithDevkit.flags",
           "group": "navigation@3"
         },
         {
-          "command": "flagsmithDevkit.manageLocalOverrides",
+          "command": "flagsmithDevkit.refresh",
           "when": "view == flagsmithDevkit.flags",
           "group": "navigation@4"
         },
@@ -290,16 +286,6 @@
           "command": "flagsmithDevkit.refreshPlans",
           "when": "view == flagsmithDevkit.plans",
           "group": "navigation@1"
-        },
-        {
-          "command": "flagsmithDevkit.checkFeatureRequests",
-          "when": "view == flagsmithDevkit.plans",
-          "group": "navigation@2"
-        },
-        {
-          "command": "flagsmithDevkit.writeMcpConfig",
-          "when": "view == flagsmithDevkit.plans",
-          "group": "navigation@3"
         }
       ],
       "view/item/context": [
@@ -317,6 +303,36 @@
           "command": "flagsmithDevkit.reviewPlan",
           "when": "view == flagsmithDevkit.plans",
           "group": "1_review@1"
+        },
+        {
+          "command": "flagsmithDevkit.toggleFlag",
+          "when": "view == flagsmithDevkit.flags && viewItem == flag",
+          "group": "inline@1"
+        },
+        {
+          "command": "flagsmithDevkit.findUsages",
+          "when": "view == flagsmithDevkit.flags && viewItem == flag",
+          "group": "inline@2"
+        },
+        {
+          "command": "flagsmithDevkit.setLocalOverride",
+          "when": "view == flagsmithDevkit.flags && viewItem == flag",
+          "group": "1_flag@1"
+        },
+        {
+          "command": "flagsmithDevkit.openInDashboard",
+          "when": "view == flagsmithDevkit.flags && viewItem == flag",
+          "group": "1_flag@2"
+        },
+        {
+          "command": "flagsmithDevkit.deleteFlag",
+          "when": "view == flagsmithDevkit.flags && viewItem == flag",
+          "group": "2_danger@1"
+        },
+        {
+          "command": "flagsmithDevkit.toggleFlag",
+          "when": "view == flagsmithDevkit.flags && viewItem == env",
+          "group": "inline@1"
         }
       ]
     },
