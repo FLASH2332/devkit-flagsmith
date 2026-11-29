@@ -24,6 +24,12 @@
 
 ---
 
+## Demo video of Github workflows
+
+[Watch the Github flow demo](https://youtu.be/zMQu4Spg3E4)
+
+---
+
 ## The problem
 
 Flags live in a dashboard. Code lives in the editor. That gap causes real bugs:
