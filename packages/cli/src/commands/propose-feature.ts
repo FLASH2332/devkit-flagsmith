@@ -101,12 +101,13 @@ export function registerProposeFeature(program: Command, ctx: () => Context) {
     .action(async (issue: string | undefined, opts: { file?: string; apply?: boolean }) => {
       const issueNumber = issue?.replace(/^#/, "");
       if (!opts.file && !(issueNumber && /^\d+$/.test(issueNumber))) fail("Give an issue number or --file <md>.");
+      // Load the workspace first: it reads .env, which is where DEVKIT_LLM_* usually live.
+      const c = ctx();
       const llm = createLlm();
       if (!llm) {
         const message = "No model configured (set DEVKIT_LLM_API_KEY)";
         return program.opts<GlobalOptions>().json ? console.error(message) : console.log(message);
       }
-      const c = ctx();
       const json = program.opts<GlobalOptions>().json;
       // Keep stdout valid JSON with --json: progress goes to stderr.
       const say = json ? console.error : console.log;
