@@ -11,7 +11,7 @@
 
 [**Demo video**](#demo-video) · [**Quick start**](#quick-start) · [**Flag Agent**](#flag-agent) · [**Architecture**](#architecture)
 
-<!-- TODO(media): hero.gif. Hover on a flag in VS Code → squiggle on a mistyped key → quick fix creates the flag. 8–12 s loop. -->
+
 <img src="docs/media/hero.gif" alt="DevKit in VS Code: hover shows flag state per environment, a mistyped key is underlined, and a quick fix creates the flag" width="900">
 
 </div>
@@ -20,10 +20,7 @@
 
 ## Demo video
 
-<!-- TODO(media): replace VIDEO_ID with the YouTube video ID, and save the thumbnail as docs/media/video-thumbnail.png -->
-[![Watch the DevKit demo](docs/media/video-thumbnail.png)](https://www.youtube.com/watch?v=VIDEO_ID)
-
-> TODO: video length · one line on what it shows
+[Watch the DevKit demo](https://www.youtube.com/watch?v=doUqqr7ohX8)
 
 ---
 
