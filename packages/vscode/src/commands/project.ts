@@ -10,18 +10,20 @@ const run = promisify(execFile);
 const git = async (cwd: string, ...args: string[]) => (await run("git", args, { cwd, timeout: 5000 })).stdout.trim();
 
 /** Replace every call that uses a mistyped key. `key` limits it to one typo. */
-async function fixTypos(store: FlagStore, key?: string): Promise<void> {
+async function fixTypos(store: FlagStore, key?: string, to?: string): Promise<void> {
   if (!store.snapshot) throw new Error("Flags are not loaded yet.");
   await store.refresh({ quiet: true });
   const used = store.refs.filter((r) => r.kind === "call" && (!key || r.key === key)).map((r) => r.key);
   const typos = findTypos(store.snapshot.flags, used);
   if (!typos.length) return void vscode.window.showInformationMessage("No mistyped flag keys with a close match.");
 
-  const picked = await vscode.window.showQuickPick(
+  // A hover link names the replacement; otherwise ask.
+  const direct = to !== undefined && typos.some((t) => t.key === key && t.suggestions.includes(to));
+  const picked = direct ? { from: key!, to: to! } : await vscode.window.showQuickPick(
     typos.flatMap((t) =>
-      t.suggestions.map((to) => {
+      t.suggestions.map((s) => {
         const count = store.refs.filter((r) => r.kind === "call" && r.key === t.key).length;
-        return { label: `${t.key}  $(arrow-right)  ${to}`, description: `${count} place${count === 1 ? "" : "s"}${t.exists ? " · also created in Flagsmith by init" : ""}`, from: t.key, to };
+        return { label: `${t.key}  $(arrow-right)  ${s}`, description: `${count} place${count === 1 ? "" : "s"}${t.exists ? " · also created in Flagsmith by init" : ""}`, from: t.key, to: s };
       }),
     ),
     { placeHolder: "Which typo should be fixed everywhere?" },
@@ -98,16 +100,17 @@ async function setupWorkflow(store: FlagStore): Promise<void> {
 }
 
 export function registerProjectCommands(store: FlagStore): vscode.Disposable {
-  const reg = (id: string, fn: (arg?: string) => Promise<void>) =>
-    vscode.commands.registerCommand(`flagsmithDevkit.${id}`, async (arg?: unknown) => {
+  const text = (a: unknown) => (typeof a === "string" ? a : undefined);
+  const reg = (id: string, fn: (arg?: string, second?: string) => Promise<void>) =>
+    vscode.commands.registerCommand(`flagsmithDevkit.${id}`, async (arg?: unknown, second?: unknown) => {
       try {
-        await fn(typeof arg === "string" ? arg : undefined);
+        await fn(text(arg), text(second));
       } catch (err) {
         void vscode.window.showErrorMessage(`Flagsmith DevKit: ${(err as Error).message}`);
       }
     });
   return vscode.Disposable.from(
-    reg("fixTypos", (key) => fixTypos(store, key)),
+    reg("fixTypos", (key, to) => fixTypos(store, key, to)),
     reg("setupWorkflow", () => setupWorkflow(store)),
   );
 }
