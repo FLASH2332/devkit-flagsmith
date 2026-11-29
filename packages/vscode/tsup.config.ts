@@ -1,8 +1,8 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  // extension.js is the extension; mcp.js is the stdio MCP server it registers (also usable from .mcp.json).
-  entry: { extension: "src/extension.ts", mcp: "src/mcp-entry.ts" },
+  // cli.js is the devkit CLI the extension runs in a terminal. extension.js is the extension; mcp.js is the stdio MCP server it registers (also usable from .mcp.json).
+  entry: { extension: "src/extension.ts", mcp: "src/mcp-entry.ts", cli: "../cli/src/index.ts" },
   format: ["cjs"],
   platform: "node",
   target: "node20",

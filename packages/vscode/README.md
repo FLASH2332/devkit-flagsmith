@@ -26,3 +26,10 @@ AI agents can propose Flagsmith changes; only you can apply them.
 - **Feature requests.** Every 5 minutes the extension checks the GitHub repo (`github.repo`, or the `origin` remote) for open issues labelled `github.featureLabel` (default `feature`), using your VS Code GitHub sign-in or `GITHUB_TOKEN` when available. A new issue shows `Feature request #N: …` with **Plan with agent**, which opens agent chat with a planning prompt (or copies it to the clipboard). Run `Flagsmith: Check GitHub feature requests` to check now.
 
 Logs go to the **Flagsmith DevKit Agent** output channel.
+
+## Sidebar and setup
+
+The **Flagsmith DevKit** icon in the activity bar holds **Actions** (every command), **Flags** and
+**Pending changes**. In a project without `.flagsmith-devkit.json` it shows **Set up this project**,
+which runs `devkit init` in a terminal and asks before changing anything. Terminal commands need
+`node` on PATH.

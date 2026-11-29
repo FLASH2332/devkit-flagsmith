@@ -9,11 +9,13 @@ import type { Plan, PlanAction, PlanActionResult } from "./types.js";
 /** Protected environments (config `protectedEnvironments`) this plan changes. Deleting a flag touches all of them. */
 export function planTouchesProtected(ws: Workspace, plan: Pick<Plan, "actions">): string[] {
   const protectedEnvs = ws.config.protectedEnvironments;
+  const guarded = new Set(protectedEnvs.map((e) => e.toLowerCase()));
+  const isProtected = (name: string) => guarded.has(name.toLowerCase());
   const hit = new Set<string>();
   for (const a of plan.actions) {
     if (a.type === "delete_flag") protectedEnvs.forEach((e) => hit.add(e));
-    else if (a.type === "create_flag") (a.enableIn ?? []).filter((e) => protectedEnvs.includes(e)).forEach((e) => hit.add(e));
-    else if ("environment" in a && protectedEnvs.includes(a.environment)) hit.add(a.environment);
+    else if (a.type === "create_flag") (a.enableIn ?? []).filter(isProtected).forEach((e) => hit.add(e));
+    else if ("environment" in a && isProtected(a.environment)) hit.add(a.environment);
   }
   return [...hit];
 }

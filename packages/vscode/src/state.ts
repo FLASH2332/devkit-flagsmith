@@ -7,6 +7,7 @@ import {
   loadWorkspace,
   mergeAnnotations,
   scanAnnotations,
+  scanFlagMembers,
   readLocalOverrides,
   scanText,
   scanWorkspace,
@@ -30,6 +31,8 @@ export class FlagStore implements vscode.Disposable {
   ws?: Workspace;
   snapshot?: FlagSnapshot;
   refs: FlagRef[] = [];
+  /** Enum / constant members that name flags, for scanning unsaved text. */
+  private members = new Map<string, string>();
   local: LocalOverrides = {};
   health = new Map<string, FlagHealth>();
   /** Owner / expiry from @flag-owner and @expires annotations. */
@@ -70,9 +73,9 @@ export class FlagStore implements vscode.Disposable {
   }
 
   /** Re-read config files and refetch flags. */
-  async reload(): Promise<void> {
+  async reload(): Promise<boolean> {
     clearInterval(this.timer);
-    await this.init();
+    return this.init();
   }
 
   async refresh(opts: { quiet?: boolean; scan?: boolean } = {}): Promise<void> {
@@ -81,6 +84,7 @@ export class FlagStore implements vscode.Disposable {
       this.snapshot = await getSnapshot(this.ws, this.client, { refresh: true });
       if (opts.scan !== false) {
         this.refs = await scanWorkspace(this.ws.root, this.ws.config, this.keys());
+        this.members = await scanFlagMembers(this.ws.root, this.ws.config, this.keys());
         this.meta = mergeAnnotations(await scanAnnotations(this.ws.root, this.ws.config, this.refs));
       }
       this.local = readLocalOverrides(this.ws.root);
@@ -149,6 +153,7 @@ export class FlagStore implements vscode.Disposable {
       functions: scan.functions,
       constName: codegen.constName,
       knownKeys: this.keys(),
+      members: this.members,
     });
   }
 

@@ -1,14 +1,30 @@
-import type { FlagsmithClient } from "./client.js";
+import { FlagsmithApiError, type FlagsmithClient } from "./client.js";
 import type { ApiEnvironment, ApiFeatureState, Environment } from "./types.js";
 
 export async function listEnvironments(client: FlagsmithClient, projectId: number): Promise<Environment[]> {
-  const envs = await client.list<ApiEnvironment>(`/environments/?project=${projectId}`);
+  let envs: ApiEnvironment[];
+  try {
+    envs = await client.list<ApiEnvironment>(`/environments/?project=${projectId}`);
+  } catch (err) {
+    throw await explainProjectError(client, projectId, err);
+  }
   return envs.map((e) => ({
     id: e.id,
     name: e.name,
     apiKey: e.api_key,
     compositeHashKey: e.use_identity_composite_key_for_hashing,
   }));
+}
+
+/** Replace the API's "invalid project parameter" with the projects the key can actually see. */
+async function explainProjectError(client: FlagsmithClient, projectId: number, err: unknown): Promise<unknown> {
+  const projects = await client.list<{ id: number; name: string }>("/projects/").catch(() => undefined);
+  if (!projects || projects.some((p) => p.id === projectId)) return err;
+  const available = projects.map((p) => `${p.id} "${p.name}"`).join(", ") || "none";
+  return new FlagsmithApiError(
+    `Project ${projectId} was not found with this key. Available projects: ${available}. Run \`devkit init\` to pick one, or edit projectId in .flagsmith-devkit.json.`,
+    400,
+  );
 }
 
 /**

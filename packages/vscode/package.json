@@ -14,7 +14,8 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "workspaceContains:**/.flagsmith-devkit.json"
+    "workspaceContains:**/.flagsmith-devkit.json",
+    "onStartupFinished"
   ],
   "contributes": {
     "commands": [
@@ -124,13 +125,131 @@
         "title": "Create experiment",
         "category": "Flagsmith",
         "icon": "$(rocket)"
+      },
+      {
+        "command": "flagsmithDevkit.setupProject",
+        "title": "Set up this project",
+        "category": "Flagsmith",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "flagsmithDevkit.check",
+        "title": "Run all checks",
+        "category": "Flagsmith",
+        "icon": "$(pass)"
+      },
+      {
+        "command": "flagsmithDevkit.health",
+        "title": "Flag health",
+        "category": "Flagsmith",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "flagsmithDevkit.stale",
+        "title": "Stale flags",
+        "category": "Flagsmith",
+        "icon": "$(history)"
+      },
+      {
+        "command": "flagsmithDevkit.diffEnvironments",
+        "title": "Compare environments",
+        "category": "Flagsmith",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "flagsmithDevkit.collisions",
+        "title": "Experiment collisions",
+        "category": "Flagsmith",
+        "icon": "$(warning)"
+      },
+      {
+        "command": "flagsmithDevkit.reviewChanges",
+        "title": "Review changes for risk",
+        "category": "Flagsmith",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "flagsmithDevkit.listExperiments",
+        "title": "List experiments",
+        "category": "Flagsmith",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "flagsmithDevkit.syncExperiments",
+        "title": "Sync experiments",
+        "category": "Flagsmith",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "flagsmithDevkit.suggest",
+        "title": "Suggest from metrics",
+        "category": "Flagsmith",
+        "icon": "$(lightbulb)"
+      },
+      {
+        "command": "flagsmithDevkit.watch",
+        "title": "Watch a metric",
+        "category": "Flagsmith",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "flagsmithDevkit.listPlans",
+        "title": "List agent changes",
+        "category": "Flagsmith",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "flagsmithDevkit.approvePlanInTerminal",
+        "title": "Approve agent change in terminal",
+        "category": "Flagsmith",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "flagsmithDevkit.proposeFeature",
+        "title": "Propose a feature (model)",
+        "category": "Flagsmith",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "flagsmithDevkit.deleteFlag",
+        "title": "Delete flag",
+        "category": "Flagsmith",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "flagsmithDevkit.configureModel",
+        "title": "Configure a model",
+        "category": "Flagsmith",
+        "icon": "$(settings)"
+      },
+      {
+        "command": "flagsmithDevkit.setupWorkflow",
+        "title": "Set up GitHub workflow",
+        "category": "Flagsmith",
+        "icon": "$(github-action)"
+      },
+      {
+        "command": "flagsmithDevkit.demoSetup",
+        "title": "Start the DevKit demo",
+        "category": "Flagsmith",
+        "icon": "$(play)"
+      },
+      {
+        "command": "flagsmithDevkit.openSettings",
+        "title": "Extension settings",
+        "category": "Flagsmith",
+        "icon": "$(settings-gear)"
       }
     ],
     "views": {
-      "explorer": [
+      "flagsmithDevkit": [
+        {
+          "id": "flagsmithDevkit.actions",
+          "name": "Actions"
+        },
         {
           "id": "flagsmithDevkit.flags",
-          "name": "Flagsmith Flags",
+          "name": "Flags",
           "when": "flagsmithDevkit.active"
         },
         {
@@ -242,6 +361,10 @@
     ],
     "viewsWelcome": [
       {
+        "view": "flagsmithDevkit.actions",
+        "contents": "This project is not set up for Flagsmith DevKit. Setup shows what it will change and asks first.\n[Set up this project](command:flagsmithDevkit.setupProject)\n[Start the DevKit demo](command:flagsmithDevkit.demoSetup)"
+      },
+      {
         "view": "flagsmithDevkit.plans",
         "contents": "No agent proposals yet. Ask an agent (Copilot agent mode, Claude Code, Cursor) to change a flag: it can only propose, and the change shows up here for you to approve.\n[Write MCP config for other agents](command:flagsmithDevkit.writeMcpConfig)"
       }
@@ -251,7 +374,16 @@
         "id": "flagsmithDevkit.mcp",
         "label": "Flagsmith DevKit"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "flagsmithDevkit",
+          "title": "Flagsmith DevKit",
+          "icon": "media/flag.svg"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "tsup",

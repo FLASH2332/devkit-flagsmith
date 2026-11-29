@@ -12,7 +12,8 @@ export * from "./config/schema.js";
 export { ConfigError, dashboardFlagUrl, findUp, loadDotEnv, loadWorkspace, parseExperiments, type Workspace } from "./config/load.js";
 
 export { callPattern, toConstName } from "./scanner/patterns.js";
-export { enclosingComponent, groupByKey, scanText, scanWorkspace, type FlagRef, type ScanOptions } from "./scanner/scan.js";
+export { parseFlagMembers } from "./scanner/members.js";
+export { enclosingComponent, groupByKey, scanFlagMembers, scanText, scanWorkspace, type FlagRef, type ScanOptions } from "./scanner/scan.js";
 export {
   mergeAnnotations,
   parseAnnotations,
@@ -64,6 +65,10 @@ export { checkExpiry, type ExpiryOptions } from "./analysis/expiry.js";
 export { guardRunningExperiments, type GuardInput } from "./analysis/experiment-guard.js";
 export { EXPERIMENT_TAG_PREFIX, syncExperiments, type SyncAction } from "./experiments/sync.js";
 export { gitChangedFiles, gitFileAtBase, gitRoot } from "./git/git.js";
+
+// --- Project setup ---
+export * from "./setup/project.js";
+export * from "./setup/workflow.js";
 
 // --- Agent (Track 2) ---
 export * from "./plans/types.js";

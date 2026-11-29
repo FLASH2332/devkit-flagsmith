@@ -1,8 +1,49 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import * as vscode from "vscode";
+import { addGitignoreEntries } from "@flagsmith-devkit/core";
 import type { FlagStore } from "../state.js";
-import { MCP_TARGETS, mergeMcpConfig, type McpConfigTarget } from "./mcp-config.js";
+import { MCP_SERVER_NAME, MCP_TARGETS, mergeMcpConfig, type McpConfigTarget } from "./mcp-config.js";
+
+const ASKED_KEY = "flagsmithDevkit.mcpOffered";
+
+/** Copy the bundled server to the extension's storage, a path that survives extension updates. */
+function stableServerPath(context: vscode.ExtensionContext): string {
+  const bundled = context.asAbsolutePath("dist/mcp.js");
+  try {
+    mkdirSync(context.globalStorageUri.fsPath, { recursive: true });
+    const copy = join(context.globalStorageUri.fsPath, "mcp.js");
+    copyFileSync(bundled, copy);
+    return copy;
+  } catch {
+    return bundled;
+  }
+}
+
+const agentFolder = (root: string) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(root))?.uri.fsPath ?? root;
+
+/**
+ * VS Code's agent gets the server automatically. For Claude Code and Cursor, ask once per
+ * workspace before writing .mcp.json. The copied server is refreshed on every activation.
+ */
+export async function offerMcpConfig(context: vscode.ExtensionContext, store: FlagStore): Promise<void> {
+  if (!store.ws) return;
+  const serverPath = stableServerPath(context);
+  const dir = agentFolder(store.ws.root);
+  const file = join(dir, MCP_TARGETS.claude.file);
+  const current = existsSync(file) ? readFileSync(file, "utf8") : undefined;
+  if (current?.includes(MCP_SERVER_NAME) || context.workspaceState.get(ASKED_KEY)) return;
+  await context.workspaceState.update(ASKED_KEY, true);
+  const pick = await vscode.window.showInformationMessage(
+    "Add the Flagsmith DevKit MCP server to .mcp.json so Claude Code and Cursor can use it? (VS Code's agent already has it.)",
+    "Add",
+    "No",
+  );
+  if (pick !== "Add") return;
+  addGitignoreEntries(dir, [MCP_TARGETS.claude.file]);
+  writeFileSync(file, mergeMcpConfig(current, "claude", serverPath, store.ws.root));
+  void vscode.window.showInformationMessage("Added to .mcp.json (gitignored: it holds a path on this machine). Restart the agent to pick it up.");
+}
 
 /**
  * Registers the bundled MCP server (dist/mcp.js) with VS Code so Copilot agent mode and other
@@ -44,7 +85,7 @@ export async function writeMcpConfig(context: vscode.ExtensionContext, store: Fl
   if (!store.ws) throw new Error("No .flagsmith-devkit.json loaded in this workspace.");
   const root = store.ws.root;
   // Agents read config from the folder they are opened in, which can sit above the DevKit config.
-  const dir = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(root))?.uri.fsPath ?? root;
+  const dir = agentFolder(root);
   const picks = await vscode.window.showQuickPick(
     [
       { label: "Claude Code / Cursor", description: MCP_TARGETS.claude.file, target: "claude" as McpConfigTarget, picked: true },
@@ -57,7 +98,7 @@ export async function writeMcpConfig(context: vscode.ExtensionContext, store: Fl
     { canPickMany: true, placeHolder: "Which agents should get the Flagsmith DevKit MCP server?" },
   );
   if (!picks?.length) return;
-  const serverPath = context.asAbsolutePath("dist/mcp.js");
+  const serverPath = stableServerPath(context);
   const written: string[] = [];
   for (const { target } of picks) {
     const file = join(dir, MCP_TARGETS[target].file);
@@ -72,7 +113,7 @@ export async function writeMcpConfig(context: vscode.ExtensionContext, store: Fl
     written.push(MCP_TARGETS[target].file);
   }
   const open = await vscode.window.showInformationMessage(
-    `Flagsmith DevKit MCP server added to ${written.join(" and ")}. Restart the agent to pick it up. It needs node on PATH; run this again after updating the extension.`,
+    `Flagsmith DevKit MCP server added to ${written.join(" and ")}. Restart the agent to pick it up. It needs node on PATH.`,
     "Open",
   );
   if (open) await vscode.window.showTextDocument(vscode.Uri.file(join(dir, written[0]!)));

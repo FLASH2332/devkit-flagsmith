@@ -6,6 +6,7 @@ import { registerCollisions } from "./commands/collisions.js";
 import { registerDiff } from "./commands/diff.js";
 import { registerExperiments } from "./commands/experiments.js";
 import { registerFlags } from "./commands/flags.js";
+import { registerInit } from "./commands/init.js";
 import { registerHealth } from "./commands/health.js";
 import { registerLocal } from "./commands/local.js";
 import { registerMcp } from "./commands/mcp.js";
@@ -46,6 +47,7 @@ registerPlan(program, ctx);
 registerReview(program, ctx);
 registerProposeFeature(program, ctx);
 registerMcp(program);
+registerInit(program);
 
 program.parseAsync().catch((err: unknown) => {
   const known = err instanceof ConfigError || err instanceof FlagsmithApiError;

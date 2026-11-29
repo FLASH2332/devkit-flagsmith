@@ -37016,7 +37016,7 @@ var require_out4 = __commonJS({
 });
 
 // src/main.ts
-var import_node_path13 = require("path");
+var import_node_path15 = require("path");
 var core6 = __toESM(require_core());
 var github5 = __toESM(require_github());
 
@@ -37076,13 +37076,27 @@ var FlagsmithClient = class {
 
 // ../core/src/api/environments.ts
 async function listEnvironments(client, projectId) {
-  const envs = await client.list(`/environments/?project=${projectId}`);
+  let envs;
+  try {
+    envs = await client.list(`/environments/?project=${projectId}`);
+  } catch (err) {
+    throw await explainProjectError(client, projectId, err);
+  }
   return envs.map((e) => ({
     id: e.id,
     name: e.name,
     apiKey: e.api_key,
     compositeHashKey: e.use_identity_composite_key_for_hashing
   }));
+}
+async function explainProjectError(client, projectId, err) {
+  const projects = await client.list("/projects/").catch(() => void 0);
+  if (!projects || projects.some((p) => p.id === projectId)) return err;
+  const available = projects.map((p) => `${p.id} "${p.name}"`).join(", ") || "none";
+  return new FlagsmithApiError(
+    `Project ${projectId} was not found with this key. Available projects: ${available}. Run \`devkit init\` to pick one, or edit projectId in .flagsmith-devkit.json.`,
+    400
+  );
 }
 async function listFeatureStates(client, envId) {
   const states = await client.list(`/features/featurestates/?environment=${envId}&page_size=100`);
@@ -41464,6 +41478,28 @@ function toConstName(key) {
   return /^[0-9]/.test(name) ? `_${name}` : name;
 }
 
+// ../core/src/scanner/members.ts
+var TS_BLOCK = /\b(?:enum\s+([A-Za-z_]\w*)\s*\{|const\s+([A-Za-z_]\w*)\s*(?::[^=\n]+)?=\s*(?:Object\.freeze\(\s*)?\{)([^{}]*)\}/g;
+var TS_MEMBER = /(?<=^|[,\n{])[ \t]*([A-Za-z_]\w*)\s*[:=]\s*(['"])([A-Za-z0-9_.\-]+)\2/g;
+var PY_CLASS = /^class\s+([A-Za-z_]\w*)\s*\([^)]*Enum[^)]*\)\s*:[^\n]*\n((?:(?:[ \t]+[^\n]*|[ \t]*\r?)(?:\n|$))+)/gm;
+var PY_MEMBER = /^[ \t]+([A-Za-z_]\w*)\s*=\s*(['"])([A-Za-z0-9_.\-]+)\2/gm;
+var FLAG_NAME = /^(?:feature|flag)s?(?:_?(?:flags?|keys?|names?|toggles?))?$/i;
+function parseFlagMembers(text, knownKeys) {
+  const out = /* @__PURE__ */ new Map();
+  const add = (name, body, pattern) => {
+    for (const m of body.matchAll(pattern)) {
+      const member = m[1];
+      const value = m[3];
+      if (knownKeys.has(value) || FLAG_NAME.test(name)) out.set(`${name}.${member}`, value);
+    }
+  };
+  const code = text.replace(/\/\*[\s\S]*?\*\/|^[ \t]*\/\/[^\n]*/gm, "");
+  for (const m of code.matchAll(TS_BLOCK)) add(m[1] ?? m[2], m[3], TS_MEMBER);
+  for (const m of text.matchAll(PY_CLASS)) add(m[1], m[2], PY_MEMBER);
+  return out;
+}
+var MEMBER_ACCESS = /(?<![\w.])([A-Za-z_]\w*)\.([A-Za-z_]\w*)\b/g;
+
 // ../core/src/scanner/scan.ts
 var import_promises = require("fs/promises");
 var import_fast_glob = __toESM(require_out4(), 1);
@@ -41519,14 +41555,29 @@ function scanText(text, file, opts = {}) {
       push(key, memberOffset, m[1].length, "alias");
     }
   }
+  if (opts.members?.size) {
+    const seen = new Set(refs.map((r) => `${r.line}:${r.column}`));
+    for (const m of text.matchAll(MEMBER_ACCESS)) {
+      const key = opts.members.get(`${m[1]}.${m[2]}`);
+      if (!key) continue;
+      const offset = m.index + m[0].length - m[2].length;
+      const at = position(starts, offset);
+      if (!seen.has(`${at.line}:${at.column}`)) push(key, offset, m[2].length, "alias");
+    }
+  }
   return refs.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 async function scanWorkspace(root, config, knownKeys) {
   const files = await (0, import_fast_glob.default)(config.scan.include, { cwd: root, ignore: [...config.scan.exclude, GENERATED_TESTS], dot: false });
-  const opts = { functions: config.scan.functions, constName: config.codegen.constName, knownKeys };
-  const results = await Promise.all(
-    files.map(async (file) => scanText(await (0, import_promises.readFile)(`${root}/${file}`, "utf8"), file, opts))
-  );
+  const known = knownKeys === void 0 ? void 0 : new Set(knownKeys);
+  const texts = await Promise.all(files.map(async (file) => ({ file, text: await (0, import_promises.readFile)(`${root}/${file}`, "utf8") })));
+  const opts = {
+    functions: config.scan.functions,
+    constName: config.codegen.constName,
+    knownKeys: known,
+    members: new Map(texts.flatMap(({ text }) => [...parseFlagMembers(text, known ?? /* @__PURE__ */ new Set())]))
+  };
+  const results = texts.map(({ file, text }) => scanText(text, file, opts));
   return results.flat();
 }
 function groupByKey(refs) {
@@ -42077,10 +42128,18 @@ async function runChecks(ws, snapshot, refs, opts = {}) {
 var import_node_fs4 = require("fs");
 var import_node_path5 = require("path");
 
-// ../core/src/plans/store.ts
-var import_node_crypto = require("crypto");
+// ../core/src/setup/project.ts
 var import_node_fs5 = require("fs");
 var import_node_path6 = require("path");
+
+// ../core/src/setup/workflow.ts
+var import_node_fs6 = require("fs");
+var import_node_path7 = require("path");
+
+// ../core/src/plans/store.ts
+var import_node_crypto = require("crypto");
+var import_node_fs7 = require("fs");
+var import_node_path8 = require("path");
 
 // ../core/src/llm/client.ts
 var DEFAULT_LLM_BASE_URL = "https://api.openai.com/v1";
@@ -42188,8 +42247,8 @@ function hygieneReport(snapshot, ws, opts = {}) {
 var import_node_child_process2 = require("child_process");
 
 // ../core/src/agent/experiments.ts
-var import_node_fs6 = require("fs");
-var import_node_path7 = require("path");
+var import_node_fs8 = require("fs");
+var import_node_path9 = require("path");
 var ResultSchema = external_exports.object({
   experiment: external_exports.string(),
   flag: external_exports.string(),
@@ -42438,8 +42497,8 @@ function renderReviewMarkdown(r, opts = {}) {
 }
 
 // ../core/src/agent/feature.ts
-var import_node_fs7 = require("fs");
-var import_node_path8 = require("path");
+var import_node_fs9 = require("fs");
+var import_node_path10 = require("path");
 var import_fast_glob4 = __toESM(require_out4(), 1);
 var ProposalSchema = external_exports.object({
   flag: external_exports.string().min(1),
@@ -42463,7 +42522,7 @@ async function projectContext(ws, refs) {
     const fnNames = [...DEFAULT_FUNCTIONS, ...functions];
     const imports = /* @__PURE__ */ new Set();
     for (const file of usage.keys()) {
-      for (const line of (0, import_node_fs7.readFileSync)((0, import_node_path8.join)(ws.root, file), "utf8").split(/\r?\n/)) {
+      for (const line of (0, import_node_fs9.readFileSync)((0, import_node_path10.join)(ws.root, file), "utf8").split(/\r?\n/)) {
         const t = line.trim();
         if (/^(import|from)\s|require\(/.test(t) && fnNames.some((n) => t.includes(n))) imports.add(t);
       }
@@ -42516,12 +42575,12 @@ async function removeFlagWithModel(llm, file, flag, keep) {
 
 // ../core/src/codegen/tests.ts
 var import_node_crypto3 = require("crypto");
-var import_node_fs8 = require("fs");
-var import_node_path9 = require("path");
+var import_node_fs10 = require("fs");
+var import_node_path11 = require("path");
 
 // ../core/src/experiments/create.ts
-var import_node_fs9 = require("fs");
-var import_node_path10 = require("path");
+var import_node_fs11 = require("fs");
+var import_node_path12 = require("path");
 var import_yaml2 = __toESM(require_dist(), 1);
 
 // src/comment.ts
@@ -42631,7 +42690,7 @@ var core2 = __toESM(require_core());
 var github2 = __toESM(require_github());
 
 // src/gh.ts
-var import_node_path11 = require("path");
+var import_node_path13 = require("path");
 var core = __toESM(require_core());
 var github = __toESM(require_github());
 function loadActionWorkspace() {
@@ -42642,10 +42701,10 @@ function loadActionWorkspace() {
     core.setSecret(adminKey);
     process.env.FLAGSMITH_ADMIN_KEY = adminKey;
   }
-  return loadWorkspace((0, import_node_path11.resolve)(core.getInput("working-directory") || "."));
+  return loadWorkspace((0, import_node_path13.resolve)(core.getInput("working-directory") || "."));
 }
 function workspaceDir(ws) {
-  return (0, import_node_path11.relative)(process.env.GITHUB_WORKSPACE ?? process.cwd(), ws.root).replace(/\\/g, "/");
+  return (0, import_node_path13.relative)(process.env.GITHUB_WORKSPACE ?? process.cwd(), ws.root).replace(/\\/g, "/");
 }
 function octokit() {
   const token = core.getInput("github-token");
@@ -43017,8 +43076,8 @@ function llmFromInputs() {
 }
 
 // src/stale-cleanup.ts
-var import_node_fs10 = require("fs");
-var import_node_path12 = require("path");
+var import_node_fs12 = require("fs");
+var import_node_path14 = require("path");
 var core5 = __toESM(require_core());
 var github4 = __toESM(require_github());
 var STALE_ISSUE_TITLE = "Stale feature flags";
@@ -43067,7 +43126,7 @@ async function runStaleCleanup(ws, gh, llm, dir) {
     const changes = [];
     let ok = true;
     for (const file of files) {
-      const content = (0, import_node_fs10.readFileSync)((0, import_node_path12.join)(ws.root, file), "utf8");
+      const content = (0, import_node_fs12.readFileSync)((0, import_node_path14.join)(ws.root, file), "utf8");
       const next = await removeFlagWithModel(llm, { path: file, content }, flag, keep);
       if (!next) {
         failed.push(`${flag} (${file}: ${llm.lastError ?? "no usable reply"})`);
@@ -43215,7 +43274,7 @@ async function runCheck(ws, llm) {
   const repoRoot = process.env.GITHUB_WORKSPACE ?? process.cwd();
   for (const f of report.findings) {
     const r = f.refs?.[0];
-    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path13.relative)(repoRoot, (0, import_node_path13.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
+    const props = r ? { title: `Flagsmith DevKit: ${f.check}`, file: (0, import_node_path15.relative)(repoRoot, (0, import_node_path15.join)(ws.root, r.file)).replace(/\\/g, "/"), startLine: r.line, startColumn: r.column + 1 } : { title: `Flagsmith DevKit: ${f.check}` };
     if (f.severity === "error") core6.error(f.message, props);
     else if (f.severity === "warning") core6.warning(f.message, props);
     else core6.notice(f.message, props);

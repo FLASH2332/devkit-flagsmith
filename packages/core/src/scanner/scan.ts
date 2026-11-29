@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import fg from "fast-glob";
 import type { DevkitConfig } from "../config/schema.js";
+import { MEMBER_ACCESS, parseFlagMembers } from "./members.js";
 import { ARRAY_CALL, aliasPattern, callPattern, STRING_LITERAL, toConstName } from "./patterns.js";
 
 /** Tests written by `devkit testgen` quote flag calls in comments; never count them as code paths. */
@@ -41,6 +42,8 @@ export interface ScanOptions {
   constName?: string;
   /** Known keys, used to resolve aliases (FLAGS.NEW_CHECKOUT -> new_checkout). */
   knownKeys?: Iterable<string>;
+  /** `Name.MEMBER` -> key, from enum and constant definitions (see scanner/members.ts). */
+  members?: ReadonlyMap<string, string>;
 }
 
 function lineStarts(text: string): number[] {
@@ -93,16 +96,40 @@ export function scanText(text: string, file: string, opts: ScanOptions = {}): Fl
     }
   }
 
+  if (opts.members?.size) {
+    const seen = new Set(refs.map((r) => `${r.line}:${r.column}`));
+    for (const m of text.matchAll(MEMBER_ACCESS)) {
+      const key = opts.members.get(`${m[1]}.${m[2]}`);
+      if (!key) continue;
+      const offset = m.index! + m[0].length - m[2]!.length;
+      const at = position(starts, offset);
+      if (!seen.has(`${at.line}:${at.column}`)) push(key, offset, m[2]!.length, "alias");
+    }
+  }
+
   return refs.sort((a, b) => a.line - b.line || a.column - b.column);
+}
+
+/** `Name.MEMBER` -> key for every definition in the project (for scanning unsaved editor text). */
+export async function scanFlagMembers(root: string, config: DevkitConfig, knownKeys: Iterable<string>): Promise<Map<string, string>> {
+  const files = await fg(config.scan.include, { cwd: root, ignore: [...config.scan.exclude, GENERATED_TESTS], dot: false });
+  const known = new Set(knownKeys);
+  const found = await Promise.all(files.map(async (file) => [...parseFlagMembers(await readFile(`${root}/${file}`, "utf8"), known)]));
+  return new Map(found.flat());
 }
 
 /** Scan every matching file under `root`. */
 export async function scanWorkspace(root: string, config: DevkitConfig, knownKeys?: Iterable<string>): Promise<FlagRef[]> {
   const files = await fg(config.scan.include, { cwd: root, ignore: [...config.scan.exclude, GENERATED_TESTS], dot: false });
-  const opts: ScanOptions = { functions: config.scan.functions, constName: config.codegen.constName, knownKeys };
-  const results = await Promise.all(
-    files.map(async (file) => scanText(await readFile(`${root}/${file}`, "utf8"), file, opts)),
-  );
+  const known = knownKeys === undefined ? undefined : new Set(knownKeys);
+  const texts = await Promise.all(files.map(async (file) => ({ file, text: await readFile(`${root}/${file}`, "utf8") })));
+  const opts: ScanOptions = {
+    functions: config.scan.functions,
+    constName: config.codegen.constName,
+    knownKeys: known,
+    members: new Map(texts.flatMap(({ text }) => [...parseFlagMembers(text, known ?? new Set())])),
+  };
+  const results = texts.map(({ file, text }) => scanText(text, file, opts));
   return results.flat();
 }
 

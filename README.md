@@ -17,6 +17,34 @@ They all use [`packages/core`](packages/core): one Flagsmith Admin API client, o
 
 ---
 
+## Easy setup
+
+Set up the DevKit repo and the local demo (Docker Desktop running; keeps existing data):
+
+```powershell
+node scripts/setup.mjs
+```
+
+Build and install the VS Code extension:
+
+```powershell
+corepack pnpm --filter flagsmith-devkit build; corepack pnpm --filter flagsmith-devkit package
+```
+
+```powershell
+code --install-extension packages/vscode/flagsmith-devkit-0.1.0.vsix --force
+```
+
+Then open your project in VS Code, click the **Flagsmith DevKit** icon in the left bar and press
+**Set up this project** (or run `node <DevKit>/packages/cli/dist/index.js init` in it). Setup shows
+what it will change and asks first: config, `.gitignore`, `.env`, an optional `devkit` script
+(npm, yarn, pnpm or bun) and the flags your code uses that Flagsmith lacks. Every other command is
+in the same sidebar and in the command palette. The extension's terminal commands need `node` on PATH.
+
+- Flag keys declared in enums or constant objects (`Feature.DOCUMENTS_REPLACE_FILE`) are resolved
+  to their string value.
+- **Set up GitHub workflow** (or `devkit workflow`) writes a workflow that uses this repo's action.
+
 ## Quick start (about 3 minutes)
 
 You need **Node 20+**, **pnpm** and **Docker**.

@@ -4,10 +4,14 @@ Written Nov 28 for branch `agents-test`. Commands are PowerShell.
 
 ## Start here
 
+Setup is now simpler: see "Easy setup" in the [README](../../README.md) (`node scripts/setup.mjs`, then the DevKit icon in VS Code and **Set up this project**). `corepack enable` is only needed for the bare `pnpm` commands below.
+
 1. Run `corepack enable` once in an administrator terminal (section 2). Without it the `pnpm` commands fail.
 2. Reset the test data (section 2).
 3. Do the most important untested check, the agent in VS Code (section 3.3): press F5, ask Copilot to turn a flag on, then approve it.
 4. To try a real codebase, start with bcgov/mds (sections 4 and 5).
+
+Known bugs, fixed and open, are in section 6.
 
 ## 1. What's in the project
 
@@ -61,6 +65,8 @@ The dashboard is at http://localhost:8000 (login in `infra/flagsmith/seed/seed-d
 "Checked" means it passed on Nov 28 against local Flagsmith. "Yours" means nobody has tried it yet.
 
 ### 3.1 Automated tests (checked)
+
+On Nov 29 typecheck was clean and all 194 tests passed on `agents-test`.
 
 ```powershell
 pnpm -r typecheck
@@ -152,7 +158,7 @@ GitHub's runners can't reach Flagsmith on your machine. Use a reachable Flagsmit
 - Only JavaScript, TypeScript and Python are scanned by default.
 - It matches string keys in known calls (`isFeatureEnabled`, `hasFeature`, `getValue`, `getFeatureValue`, `getFlag`, `useFlag`, `useFlags([...])`, `is_feature_enabled`, `get_feature_value`) plus names you add in `scan.functions`.
 - Generic names such as `getValue("email")` in form code are reported as missing flags. The built-in names can't be removed; narrow `scan.include`.
-- Enum keys such as `Feature.TSF_V2` are found only if `codegen.constName` is the enum name, the member equals the key in upper case, and the flag exists in Flagsmith. Don't run `codegen` on such a repo.
+- Enum and constant members (`Feature.TSF_V2`) are resolved to their string values automatically. Don't run `codegen` on such a repo unless you want generated constants.
 
 **Steps**
 
@@ -244,6 +250,36 @@ Facts below were read from GitHub's public API on Nov 28. None of these repos ha
 | [WasiqB/ultra-reporter-app](https://github.com/WasiqB/ultra-reporter-app) | AGPL-3.0 | Small, pushed Jan 2026 | Its own feature-toggle package with two flags |
 
 **Suggested order:** a `flagsmith-js-examples` app (10 minutes), then bcgov/mds (real value), then Flagsmith itself.
+
+## 6. Bugs: fixed and still open
+
+Status on Nov 29.
+
+### Fixed
+
+- **Live testing:** all four bugs. Segment override values were rejected, updating an override crashed, and "why this flag" missed segment matches and got percentage rollouts wrong.
+- **Final code review:** all six important findings, including an agent being able to approve its own plan and plans getting stuck as "approved".
+- **Earlier reviews:** the important findings on each part, such as forged bot comments and unsafe file writes.
+
+### Open, worth fixing now
+
+| Issue | Effect |
+|---|---|
+| A segment override proposal doesn't check that the segment exists | A typo is only caught after you approve, and the plan is marked failed |
+| `/flag approve` trusts any member or collaborator | Someone with read-only access could create a flag |
+
+### Open, can wait
+
+- If the CLI and VS Code approve the same plan at almost the same instant, both could apply it.
+- The example GitHub workflow runs the pull request's own code with the admin key. Forks get no secrets. The README should say to pin a released version when copying it.
+- The agent can update a flag's description, but not its tags or owners as the design listed.
+- In one plan that creates a flag without turning it on and then changes it, the later step would fail. Nothing builds such a plan today.
+- The risk review checks for a flag per file, not per changed block.
+- On other codebases, the scanner reports false positives such as `getValue("email")`. Enum and constant members are now resolved automatically.
+
+### Not tested
+
+The VS Code screens, a successful `devkit plan approve` in an interactive terminal, any run with a model, GitHub Actions and GitHub feature requests. These could still turn up bugs.
 
 ## Sources
 

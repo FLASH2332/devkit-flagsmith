@@ -11,6 +11,7 @@
     "build": "pnpm -r --filter ./packages/** run build",
     "test": "pnpm -r --filter ./packages/** run test",
     "typecheck": "pnpm -r --filter ./packages/** run typecheck",
+    "setup:all": "node scripts/setup.mjs",
     "flagsmith:up": "docker compose -f infra/flagsmith/docker-compose.yml up -d",
     "flagsmith:down": "docker compose -f infra/flagsmith/docker-compose.yml down",
     "flagsmith:reset": "docker compose -f infra/flagsmith/docker-compose.yml down -v",
